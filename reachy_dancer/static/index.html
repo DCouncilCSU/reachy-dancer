@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reachy Dancer</title>
+  <style>
+    :root {
+      --bg: #0e1117;
+      --panel: #161b22;
+      --border: #2a313c;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --kick: #ff6b6b;
+      --snare: #f7b955;
+      --hihat: #4ecdc4;
+      --ok: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .container { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem;
+      background: #1f2937; border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.active { color: var(--ok); border-color: var(--ok); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .metrics { display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px; }
+    .bpm { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .bar-row { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 10px; margin: 8px 0; font-size: 0.85rem; }
+    .bar-track { height: 10px; background: #0b0e14; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; transition: width 40ms linear; border-radius: 999px; }
+    .control { margin: 12px 0; }
+    .control label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select, button {
+      background: #21262d; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #0b0e14; border-color: var(--accent); font-weight: 600; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    canvas { width: 100%; height: 190px; background: #0b0e14; border-radius: 8px; display: block; }
+    .error { color: var(--kick); font-size: 0.85rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Reachy Dancer</h1>
+        <span style="color: var(--muted); font-size: 0.85rem;">On-board Procedural Music &amp; Beat Choreography</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="statusBadge" class="badge">Connecting...</span>
+        <button id="toggleBtn" class="primary">Pause</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Audio &amp; Beat Clock</h2>
+        <div class="metrics">
+          <div><span id="bpmVal" class="bpm">120</span> <span style="color:var(--muted)">BPM</span></div>
+          <div class="badge" id="sectionVal">silent</div>
+          <div class="badge" id="styleVal">nod</div>
+        </div>
+        <div class="bar-row">
+          <span>Kick</span>
+          <div class="bar-track"><div id="kickBar" class="bar-fill" style="background:var(--kick)"></div></div>
+          <span id="kickPct">0%</span>
+        </div>
+        <div class="bar-row">
+          <span>Snare</span>
+          <div class="bar-track"><div id="snareBar" class="bar-fill" style="background:var(--snare)"></div></div>
+          <span id="snarePct">0%</span>
+        </div>
+        <div class="bar-row">
+          <span>Hi-hat</span>
+          <div class="bar-track"><div id="hihatBar" class="bar-fill" style="background:var(--hihat)"></div></div>
+          <span id="hihatPct">0%</span>
+        </div>
+        <div id="micError" class="error"></div>
+      </div>
+
+      <div class="card">
+        <h2>Live Pose Preview</h2>
+        <canvas id="preview" width="360" height="190"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Controls</h2>
+      <div class="grid">
+        <div>
+          <div class="control">
+            <label><span>Microphone Source</span><span id="micActiveLabel">-</span></label>
+            <div class="btn-row">
+              <select id="micSource">
+                <option value="reachy">Reachy Built-in Mic</option>
+                <option value="system">System / Dev Mic</option>
+              </select>
+              <select id="styleMode">
+                <option value="auto">Style: Auto DJ</option>
+                <option value="groove">Style: House Groove</option>
+                <option value="sway">Style: Side Sway</option>
+                <option value="hype">Style: Hype / Drop</option>
+                <option value="float">Style: Breakdown Float</option>
+              </select>
+            </div>
+          </div>
+          <div class="control">
+            <label><span>Sensitivity</span><span id="sensVal">1.00x</span></label>
+            <input id="sensitivity" type="range" min="0.2" max="3.0" step="0.05" value="1.0" />
+          </div>
+        </div>
+        <div>
+          <div class="control">
+            <label><span>Noise Gate (Servo / Room Floor)</span><span id="gateVal">0.015</span></label>
+            <input id="noiseGate" type="range" min="0.002" max="0.12" step="0.002" value="0.015" />
+          </div>
+          <div class="control">
+            <label><span>Dance Amplitude</span><span id="ampVal">1.00x</span></label>
+            <input id="energyScale" type="range" min="0.1" max="1.5" step="0.05" value="1.0" />
+          </div>
+          <div class="control">
+            <label><span>Beat Latency Offset</span><span id="latVal">40 ms</span></label>
+            <input id="latencyOffset" type="range" min="-150" max="200" step="5" value="40" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--muted);">
+      <div>Diagnostics: <span id="diagLine">initializing...</span></div>
+    </div>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const canvas = el("preview");
+    const ctx = canvas.getContext("2d");
+    let currentEnabled = true;
+
+    async function patchConfig(patch) {
+      await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+    }
+
+    el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled });
+    el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value });
+    el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value });
+    el("sensitivity").oninput = (e) => {
+      el("sensVal").textContent = Number(e.target.value).toFixed(2) + "x";
+      patchConfig({ sensitivity: Number(e.target.value) });
+    };
+    el("noiseGate").oninput = (e) => {
+      el("gateVal").textContent = Number(e.target.value).toFixed(3);
+      patchConfig({ noise_gate: Number(e.target.value) });
+    };
+    el("energyScale").oninput = (e) => {
+      el("ampVal").textContent = Number(e.target.value).toFixed(2) + "x";
+      patchConfig({ energy_scale: Number(e.target.value) });
+    };
+    el("latencyOffset").oninput = (e) => {
+      el("latVal").textContent = e.target.value + " ms";
+      patchConfig({ latency_offset_ms: Number(e.target.value) });
+    };
+
+    function drawPreview(pose, features) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2 + pose.y_mm * 2.2;
+      const cy = canvas.height / 2 + 12 - pose.z_mm * 1.8 + pose.pitch_deg * 0.6;
+
+      // Beat phase ring
+      ctx.beginPath();
+      ctx.arc(44, 44, 24, -Math.PI / 2, -Math.PI / 2 + features.beat_phase * Math.PI * 2);
+      ctx.strokeStyle = features.is_active ? "#58a6ff" : "#2a313c";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((pose.roll_deg * Math.PI) / 180);
+
+      // Antennas
+      const drawAntenna = (xOff, angleDeg) => {
+        ctx.save();
+        ctx.translate(xOff, -34);
+        ctx.rotate((angleDeg * Math.PI) / 180);
+        ctx.strokeStyle = "#8b949e";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -34);
+        ctx.stroke();
+        ctx.fillStyle = "#58a6ff";
+        ctx.beginPath();
+        ctx.arc(0, -36, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      drawAntenna(-26, pose.antenna_left_deg);
+      drawAntenna(26, pose.antenna_right_deg);
+
+      // Head
+      ctx.fillStyle = "#e6edf3";
+      ctx.beginPath();
+      ctx.roundRect(-48, -36, 96, 68, 22);
+      ctx.fill();
+
+      // Eyes
+      const eyeOffset = pose.yaw_deg * 0.45;
+      ctx.fillStyle = "#0e1117";
+      ctx.beginPath();
+      ctx.arc(-18 + eyeOffset, -4, 9, 0, Math.PI * 2);
+      ctx.arc(18 + eyeOffset, -4, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function applyState(data) {
+      const f = data.features;
+      const cfg = data.config;
+      currentEnabled = cfg.enabled;
+
+      el("toggleBtn").textContent = cfg.enabled ? "Pause" : "Resume";
+      el("statusBadge").textContent = f.is_active ? "Listening" : "Idle";
+      el("statusBadge").className = "badge" + (f.is_active ? " active" : "");
+
+      el("bpmVal").textContent = Math.round(f.bpm);
+      el("sectionVal").textContent = f.section;
+      el("styleVal").textContent = data.active_style;
+      el("micActiveLabel").textContent = "active: " + data.mic_active;
+      el("micError").textContent = data.mic_error || "";
+
+      const setBar = (id, pctId, val) => {
+        const p = Math.min(100, Math.round(val * 100));
+        el(id).style.width = p + "%";
+        el(pctId).textContent = p + "%";
+      };
+      setBar("kickBar", "kickPct", f.kick);
+      setBar("snareBar", "snarePct", f.snare);
+      setBar("hihatBar", "hihatPct", f.hihat);
+
+      if (document.activeElement !== el("micSource")) el("micSource").value = cfg.mic_source;
+      if (document.activeElement !== el("styleMode")) el("styleMode").value = cfg.style_mode;
+
+      drawPreview(data.pose, f);
+    }
+
+    let wsConnected = false;
+    let wsState = "connecting";
+    let httpState = "pending";
+    let lastClientErr = "";
+
+    function updateDiag(data) {
+      const dbg = (data && data.debug) || {};
+      const parts = [
+        `ws=${wsState}`,
+        `http=${httpState}`,
+        `ticks=${dbg.loop_ticks ?? "-"}`,
+        `chunks=${dbg.audio_chunks ?? "-"}`,
+      ];
+      if (dbg.last_error) parts.push(`robot_err=${dbg.last_error}`);
+      if (lastClientErr) parts.push(`ui_err=${lastClientErr}`);
+      el("diagLine").textContent = parts.join(" | ");
+    }
+
+    function applyStateSafe(data) {
+      try {
+        applyState(data);
+        lastClientErr = "";
+      } catch (err) {
+        lastClientErr = String(err);
+      }
+      updateDiag(data);
+    }
+
+    async function pollFallback() {
+      if (wsConnected) return;
+      try {
+        const resp = await fetch("/api/state", { cache: "no-store" });
+        httpState = String(resp.status);
+        if (resp.ok) applyStateSafe(await resp.json());
+        else updateDiag(null);
+      } catch (err) {
+        httpState = "err:" + String(err);
+        updateDiag(null);
+      }
+    }
+    setInterval(pollFallback, 150);
+    pollFallback();
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      wsState = "connecting";
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onopen = () => { wsConnected = true; wsState = "open"; };
+      ws.onmessage = (ev) => applyStateSafe(JSON.parse(ev.data));
+      ws.onclose = (ev) => {
+        wsConnected = false;
+        wsState = `closed(${ev.code})`;
+        updateDiag(null);
+        setTimeout(connectWS, 1000);
+      };
+      ws.onerror = () => {
+        wsConnected = false;
+        wsState = "error";
+        updateDiag(null);
+      };
+    }
+    connectWS();
+  </script>
+</body>
+</html>

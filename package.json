@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@pollen-robotics/reachy-mini-sdk": "^1.16.0"
+  }
+}

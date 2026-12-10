@@ -1,0 +1,5 @@
+[console_scripts]
+reachy-dancer = reachy_dancer.main:main
+
+[reachy_mini_apps]
+reachy_dancer = reachy_dancer.main:ReachyDancerApp

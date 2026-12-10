@@ -1,0 +1,14 @@
+numpy>=1.24.0
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+websockets>=12.0
+
+[dev]
+pytest>=8.0.0
+httpx>=0.27.0
+
+[local-mic]
+sounddevice>=0.4.6
+
+[robot]
+reachy-mini>=1.0.0

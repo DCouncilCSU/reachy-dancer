@@ -1,0 +1,17 @@
+Metadata-Version: 2.4
+Name: reachy-dancer
+Version: 0.1.0
+Summary: Real-time microphone-driven procedural dance app for Reachy Mini
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: numpy>=1.24.0
+Requires-Dist: fastapi>=0.110.0
+Requires-Dist: uvicorn[standard]>=0.27.0
+Requires-Dist: websockets>=12.0
+Provides-Extra: robot
+Requires-Dist: reachy-mini>=1.0.0; extra == "robot"
+Provides-Extra: local-mic
+Requires-Dist: sounddevice>=0.4.6; extra == "local-mic"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: httpx>=0.27.0; extra == "dev"
