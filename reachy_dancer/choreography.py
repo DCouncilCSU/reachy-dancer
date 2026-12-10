@@ -15,16 +15,16 @@ GROOVE_ROTATION = ("groove", "sway")
 class StyleParams:
     """Parameters defining a procedural dance style."""
 
-    speed: float
-    z_base: float
-    z_beat: float
-    pitch_beat: float
-    roll_sway: float
-    yaw_sway: float
-    body_sway: float
-    y_sway: float
-    ant_beat: float
-    ant_snare: float
+    speed: float # Movement speed.
+    z_base: float # Base vertical (Z) position.
+    z_beat: float # Vertical movement triggered by beats.
+    pitch_beat: float # Pitch movement triggered by beats.
+    roll_sway: float # Lateral roll motion.
+    yaw_sway: float # Sideways sway motion.
+    body_sway: float # Body rotation around the vertical axis.
+    y_sway: float # Lateral movement triggered by beats.
+    ant_beat: float # Antenna movement triggered by beats.
+    ant_snare: float # Antenna movement triggered by snares.
     sway_freq: float  # 1.0 = half-time (2 beats), 0.5 = quarter-time (4 beats)
 
 
@@ -100,8 +100,9 @@ class ChoreographyEngine:
     def active_style(self) -> str:
         return self._active_style
 
+    
     def step(self, features: AudioFeatures, config: DanceConfig, dt: float) -> TargetPose:
-        """Compute the next smoothed TargetPose given current audio features."""
+        """Computes the next smoothed TargetPose based on the current audio features."""
         dt = max(0.001, min(0.1, dt))
         self._time += dt
 
@@ -121,6 +122,7 @@ class ChoreographyEngine:
         return self._smooth_toward(target, dt=dt, speed=speed)
 
     def _select_style(self, features: AudioFeatures, config: DanceConfig) -> str:
+        """Selects the active style based on the current audio features."""
         if config.style_mode != "auto":
             return config.style_mode
 
@@ -144,7 +146,9 @@ class ChoreographyEngine:
 
         return self._active_style
 
+    
     def _generate_pose(self, style: str, f: AudioFeatures, amp: float) -> TargetPose:
+        """Generates the target pose for the given style."""
         # Slow, non-repeating organic drift across phrases
         drift_yaw = 6.0 * math.sin(self._time * 0.23) + 3.0 * math.sin(self._time * 0.41)
         drift_roll = 3.0 * math.sin(self._time * 0.31)
@@ -184,10 +188,12 @@ class ChoreographyEngine:
 
     @staticmethod
     def _slew_step(current: float, target: float, alpha: float, max_delta: float) -> float:
+        """Makes movement smooth and natural."""
         delta = max(-max_delta, min(max_delta, alpha * (target - current)))
         return current + delta
 
     def _smooth_toward(self, target: TargetPose, dt: float, speed: float) -> TargetPose:
+        """Smoothly interpolates between the current pose and the target pose using slew rate limiting to prevent jerky movements."""
         alpha = 1.0 - math.exp(-speed * dt)
         max_mm = 45.0 * dt
         max_head_deg = 110.0 * dt
