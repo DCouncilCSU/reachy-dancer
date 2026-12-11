@@ -44,6 +44,11 @@ EVAL_INTERVAL_SEARCH_SEC = 0.5
 EVAL_INTERVAL_TRACK_SEC = 1.5
 EVAL_INTERVAL_LOCKED_SEC = 3.0
 
+# 32-beat phrase tracking & self-correction constants
+PHRASE_BEATS = 32
+SNARE_HIST_DECAY = 0.94
+NOVELTY_HIST_DECAY = 0.992
+
 
 @dataclass
 class AudioFeatures:
@@ -63,6 +68,7 @@ class AudioFeatures:
     beat_phase: float = 0.0
     beat_pulse: float = 0.0
     beat_count: int = 0
+    phrase_beat: int = 0
     time_since_beat: float = 0.0
     phrase_progress: float = 0.0
     section: str = "silent"
@@ -121,10 +127,31 @@ class AudioAnalyzer:
         self._bpm_confidence = 0.0
         self._beat_phase = 0.0
         self._beat_count = 0
+        self._phrase_beat = 0
         self._last_tempo_eval = 0.0
         self._tempo_eval_count = 0
         self._candidate_bpm: float | None = None
         self._candidate_hits = 0
+
+        # 32-beat phrase alignment state (Layers 1–3)
+        self._prev_section = "silent"
+        self._awaiting_phrase_anchor = True
+        self._active_beats_since_anchor = 0
+        self._snare_bar_hist = np.zeros(4, dtype=np.float32)
+        self._snare_parity_votes = 0
+        self._phrase_novelty_hist = np.zeros(PHRASE_BEATS, dtype=np.float32)
+        self._phrase_candidate_offset: int | None = None
+        self._phrase_candidate_hits = 0
+        self._pending_phrase_shift = 0
+
+        # Per-beat spectral & energy accumulators for Layer 3 novelty scoring
+        self._beat_spec_accum = np.zeros(len(self._freqs), dtype=np.float32)
+        self._beat_spec_frames = 0
+        self._beat_energy_accum = 0.0
+        self._beat_kick_peak = 0.0
+        self._beat_hihat_peak = 0.0
+        self._bar_spec_ring: deque[np.ndarray] = deque(maxlen=4)
+        self._bar_energy_ring: deque[float] = deque(maxlen=4)
 
         self._sim_time = 0.0
         self._last_kick_onset_time = -10.0
@@ -141,6 +168,33 @@ class AudioAnalyzer:
         """Reinitialize FFT bins and state if the audio stream sample rate changes."""
         if sample_rate != self.sample_rate and sample_rate >= 8000:
             self._reset(sample_rate)
+
+    def snap_phrase_downbeat(self) -> None:
+        """Manually anchor the 32-beat phrase to Bar 1, Beat 1 (Layer 4)."""
+        self._phrase_beat = 0
+        self._beat_phase = 0.0
+        self._awaiting_phrase_anchor = False
+        self._active_beats_since_anchor = 0
+        self._snare_parity_votes = 0
+        self._phrase_candidate_offset = None
+        self._phrase_candidate_hits = 0
+        self._pending_phrase_shift = 0
+        self._phrase_novelty_hist *= 0.25
+        self._reset_beat_accumulators()
+        self._last_features = replace(
+            self._last_features,
+            beat_phase=0.0,
+            beat_pulse=1.0 if self._last_features.is_active else 0.0,
+            phrase_beat=0,
+            phrase_progress=0.0,
+        )
+
+    def _reset_beat_accumulators(self) -> None:
+        self._beat_spec_accum.fill(0.0)
+        self._beat_spec_frames = 0
+        self._beat_energy_accum = 0.0
+        self._beat_kick_peak = 0.0
+        self._beat_hihat_peak = 0.0
 
     def process_chunk(
         self,
@@ -241,9 +295,11 @@ class AudioAnalyzer:
         kick_onset, snare_onset = self._detect_onsets(is_active, kick_raw, kick_flux, snare_flux)
         time_since_beat = max(0.0, self._sim_time - self._last_kick_onset_time)
 
+        in_breakdown = time_since_beat >= BREAKDOWN_SILENCE_SEC
+
         # Relax tempo re-estimation cadence once confidence is established, and
         # skip re-estimation (gently decaying confidence) during breakdowns/silence.
-        if not is_active or time_since_beat >= BREAKDOWN_SILENCE_SEC:
+        if not is_active or in_breakdown:
             self._bpm_confidence *= math.exp(-0.18 * self._hop_dt)
             if self._bpm_confidence < 0.02:
                 self._bpm_confidence = 0.0
@@ -253,15 +309,44 @@ class AudioAnalyzer:
             self._estimate_tempo()
             self._last_tempo_eval = self._sim_time
 
-        self._advance_beat_clock(kick_onset=kick_onset, is_active=is_active)
-
-        beat_pulse = math.exp(-5.5 * self._beat_phase) if is_active else 0.0
         instant_energy = min(1.0, 0.5 * self._kick_env + 0.35 * self._snare_env + 0.15 * self._hihat_env)
         self._fast_energy += self._fast_energy_alpha * (instant_energy - self._fast_energy)
         self._slow_energy += self._slow_energy_alpha * (instant_energy - self._slow_energy)
 
         section = self._classify_section(is_active, self._fast_energy, self._slow_energy, time_since_beat)
-        phrase_progress = ((self._beat_count % 32) + self._beat_phase) / 32.0
+
+        # Layer 1: Structural boundary re-anchoring (silence, breakdown, or buildup -> drop)
+        if not is_active or in_breakdown:
+            self._awaiting_phrase_anchor = True
+        elif self._prev_section == "buildup" and section == "drop":
+            self._awaiting_phrase_anchor = True
+
+        if self._awaiting_phrase_anchor and kick_onset and is_active:
+            self._phrase_beat = 0
+            self._beat_phase = 0.0
+            self._awaiting_phrase_anchor = False
+            self._active_beats_since_anchor = 0
+            self._snare_parity_votes = 0
+            self._phrase_candidate_offset = None
+            self._phrase_candidate_hits = 0
+            self._pending_phrase_shift = 0
+            self._reset_beat_accumulators()
+            self._accumulate_beat_hop(snare_flux=snare_flux, snare_onset=snare_onset)
+        else:
+            wraps = self._advance_beat_clock(
+                kick_onset=kick_onset,
+                is_active=is_active,
+                in_breakdown=in_breakdown,
+            )
+            if is_active and not in_breakdown:
+                self._accumulate_beat_hop(snare_flux=snare_flux, snare_onset=snare_onset)
+                if wraps > 0:
+                    self._on_beat_wrap(wraps)
+
+        self._prev_section = section
+
+        beat_pulse = math.exp(-5.5 * self._beat_phase) if is_active else 0.0
+        phrase_progress = (self._phrase_beat + self._beat_phase) / float(PHRASE_BEATS)
 
         self._last_features = AudioFeatures(
             timestamp=self._sim_time,
@@ -278,6 +363,7 @@ class AudioAnalyzer:
             beat_phase=self._beat_phase,
             beat_pulse=beat_pulse,
             beat_count=self._beat_count,
+            phrase_beat=self._phrase_beat,
             time_since_beat=time_since_beat,
             phrase_progress=phrase_progress,
             section=section,
@@ -332,20 +418,138 @@ class AudioAnalyzer:
 
         return kick_onset, snare_onset
 
-    def _advance_beat_clock(self, kick_onset: bool, is_active: bool) -> None:
+    def _advance_beat_clock(
+        self,
+        kick_onset: bool,
+        is_active: bool,
+        in_breakdown: bool = False,
+    ) -> int:
         """Advance PLL beat phase and increment ``_beat_count`` only on true forward wraps."""
+        if not is_active:
+            return 0
+
         phase_inc = (self._bpm / 60.0) * self._hop_dt
         unwrapped = self._beat_phase + phase_inc
 
-        if kick_onset and is_active:
+        if kick_onset:
             # Phase error relative to nearest integer beat, wrapped to [-0.5, 0.5]
             frac = unwrapped % 1.0
             err = frac - 1.0 if frac > 0.5 else frac
             unwrapped -= 0.32 * err
 
-        if unwrapped >= 1.0:
-            self._beat_count += int(unwrapped)
+        wraps = int(unwrapped) if unwrapped >= 1.0 else 0
+        if wraps > 0 and not in_breakdown:
+            self._beat_count += wraps
         self._beat_phase = unwrapped % 1.0
+        return wraps
+
+    def _accumulate_beat_hop(self, snare_flux: float, snare_onset: bool) -> None:
+        """Accumulate per-hop snare parity and per-beat spectrum/energy for phrase alignment."""
+        nearest_bar_beat = (self._phrase_beat + (1 if self._beat_phase > 0.5 else 0)) % 4
+        snare_weight = snare_flux + (0.25 if snare_onset else 0.0)
+        if snare_weight > 0.0:
+            self._snare_bar_hist[nearest_bar_beat] += snare_weight
+
+        self._beat_spec_accum += self._prev_mag
+        self._beat_spec_frames += 1
+        self._beat_energy_accum += self._fast_energy
+        self._beat_kick_peak = max(self._beat_kick_peak, self._kick_env)
+        self._beat_hihat_peak = max(self._beat_hihat_peak, self._hihat_env)
+
+    def _on_beat_wrap(self, wraps: int) -> None:
+        """Finalize completed beat stats and run Layers 2 & 3 phrase self-correction."""
+        b_done = self._phrase_beat
+        if self._beat_spec_frames > 0:
+            beat_spec = self._beat_spec_accum / float(self._beat_spec_frames)
+            beat_energy = self._beat_energy_accum / float(self._beat_spec_frames)
+
+            if len(self._bar_spec_ring) == 4:
+                prev_bar_spec = np.mean(self._bar_spec_ring, axis=0)
+                prev_bar_energy = float(np.mean(self._bar_energy_ring))
+                energy_step = max(0.0, beat_energy - prev_bar_energy)
+                denom = float(np.linalg.norm(beat_spec) * np.linalg.norm(prev_bar_spec)) + 1e-8
+                spec_novelty = max(0.0, 1.0 - float(np.dot(beat_spec, prev_bar_spec)) / denom)
+                crash_kick = self._beat_kick_peak * self._beat_hihat_peak
+                novelty = 0.45 * energy_step + 0.35 * spec_novelty + 0.20 * crash_kick
+                self._phrase_novelty_hist *= NOVELTY_HIST_DECAY
+                self._phrase_novelty_hist[b_done] += novelty
+
+            self._bar_spec_ring.append(beat_spec.copy())
+            self._bar_energy_ring.append(beat_energy)
+
+        self._reset_beat_accumulators()
+        self._snare_bar_hist *= SNARE_HIST_DECAY
+
+        self._phrase_beat = (self._phrase_beat + wraps) % PHRASE_BEATS
+        self._active_beats_since_anchor += wraps
+
+        # Apply any pending bar-aligned Layer 3 phrase re-anchor cleanly on a bar boundary
+        if self._pending_phrase_shift != 0 and (self._phrase_beat % 4) == 0:
+            shift = self._pending_phrase_shift
+            self._phrase_beat = (self._phrase_beat - shift) % PHRASE_BEATS
+            self._phrase_novelty_hist = np.roll(self._phrase_novelty_hist, -shift)
+            self._pending_phrase_shift = 0
+            self._phrase_candidate_offset = None
+            self._phrase_candidate_hits = 0
+
+        if (self._phrase_beat % 4) == 0:
+            self._evaluate_snare_parity()
+        if (self._phrase_beat % 8) == 0:
+            self._evaluate_phrase_novelty()
+
+    def _evaluate_snare_parity(self) -> None:
+        """Layer 2: Align 4-beat bar parity so backbeat snares land on beats 2 & 4 (indices 1 & 3)."""
+        if self._active_beats_since_anchor < 8 or self._bpm_confidence < CONF_TRACKING:
+            return
+        even_snare = float(self._snare_bar_hist[0] + self._snare_bar_hist[2])
+        odd_snare = float(self._snare_bar_hist[1] + self._snare_bar_hist[3])
+        total = even_snare + odd_snare
+        if total > 0.25 and even_snare > odd_snare * 1.35:
+            self._snare_parity_votes += 1
+            if self._snare_parity_votes >= 2:
+                self._phrase_beat = (self._phrase_beat + 1) % PHRASE_BEATS
+                self._snare_bar_hist = np.roll(self._snare_bar_hist, 1)
+                self._phrase_novelty_hist = np.roll(self._phrase_novelty_hist, 1)
+                self._snare_parity_votes = 0
+                self._phrase_candidate_offset = None
+                self._phrase_candidate_hits = 0
+                self._pending_phrase_shift = 0
+        else:
+            self._snare_parity_votes = 0
+
+    def _evaluate_phrase_novelty(self) -> None:
+        """Layer 3: Self-correct 32-beat phrase origin from bar-aligned novelty peaks."""
+        if self._active_beats_since_anchor < PHRASE_BEATS or self._bpm_confidence < CONF_TRACKING:
+            return
+
+        hist = self._phrase_novelty_hist
+        cur_score = float(hist[0] + 0.35 * hist[16])
+        best_k = 0
+        best_score = cur_score
+        for k in range(4, PHRASE_BEATS, 4):
+            score = float(hist[k] + 0.35 * hist[(k + 16) % PHRASE_BEATS])
+            if score > best_score:
+                best_score = score
+                best_k = k
+
+        if best_k != 0 and best_score > max(0.25, cur_score * 1.45):
+            if self._phrase_candidate_offset == best_k:
+                self._phrase_candidate_hits += 1
+            else:
+                self._phrase_candidate_offset = best_k
+                self._phrase_candidate_hits = 1
+            if self._phrase_candidate_hits >= 2:
+                if (self._phrase_beat % 4) == 0:
+                    self._phrase_beat = (self._phrase_beat - best_k) % PHRASE_BEATS
+                    self._phrase_novelty_hist = np.roll(self._phrase_novelty_hist, -best_k)
+                    self._phrase_candidate_offset = None
+                    self._phrase_candidate_hits = 0
+                    self._pending_phrase_shift = 0
+                else:
+                    self._pending_phrase_shift = best_k
+        else:
+            self._phrase_candidate_offset = None
+            self._phrase_candidate_hits = 0
 
     def _tempo_eval_interval(self) -> float:
         """Return seconds between tempo re-evaluations based on current lock confidence."""
@@ -465,16 +669,20 @@ class AudioAnalyzer:
 
     @staticmethod
     def _with_latency_offset(features: AudioFeatures, latency_offset_ms: float) -> AudioFeatures:
-        """Shift beat_phase, beat_pulse, and phrase_progress to compensate for output latency."""
+        """Shift beat_phase, beat_pulse, phrase_beat, and phrase_progress for output latency."""
         if abs(latency_offset_ms) < 1e-3 or not features.is_active:
             return features
         phase_shift = (latency_offset_ms / 1000.0) * (features.bpm / 60.0)
-        shifted_phase = (features.beat_phase + phase_shift) % 1.0
+        unwrapped_phase = features.beat_phase + phase_shift
+        beat_delta = math.floor(unwrapped_phase)
+        shifted_phase = unwrapped_phase - beat_delta
         shifted_pulse = math.exp(-5.5 * shifted_phase)
-        shifted_phrase = ((features.beat_count % 32) + shifted_phase) / 32.0
+        shifted_phrase_beat = (features.phrase_beat + beat_delta) % PHRASE_BEATS
+        shifted_phrase = (shifted_phrase_beat + shifted_phase) / float(PHRASE_BEATS)
         return replace(
             features,
             beat_phase=shifted_phase,
             beat_pulse=shifted_pulse,
+            phrase_beat=shifted_phrase_beat,
             phrase_progress=shifted_phrase,
         )

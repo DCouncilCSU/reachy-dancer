@@ -77,7 +77,6 @@ class ReachyDancerApp(ReachyMiniApp):
         mic_error: str | None = None
         loop_ticks = 0
         audio_chunks = 0
-        last_error: str | None = None
 
         loop_dt = 1.0 / max(20.0, cfg.control_hz)
         last_tick = time.monotonic()
@@ -111,6 +110,9 @@ class ReachyDancerApp(ReachyMiniApp):
                     logger.warning(mic_error)
                     chunk = None
 
+                if self.telemetry.consume_phrase_reset():
+                    analyzer.snap_phrase_downbeat()
+
                 if chunk is not None and chunk.size > 0:
                     audio_chunks += 1
                     if audio_chunks == 1:
@@ -137,22 +139,15 @@ class ReachyDancerApp(ReachyMiniApp):
                 pose = choreo.step(features, cfg, dt=dt)
                 try:
                     self._send_pose(reachy_mini, pose)
-                    last_error = None
-                except Exception as exc:
-                    last_error = f"set_target error: {exc}"
+                except Exception:
                     if loop_ticks % 50 == 1:
                         logger.exception("Failed sending pose to robot")
 
                 self.telemetry.update(
                     features=features,
-                    pose=pose,
-                    active_style=choreo.active_style,
                     choreo_state=choreo.state_dict(),
                     mic_active=active_source_name or "none",
                     mic_error=mic_error,
-                    loop_ticks=loop_ticks,
-                    audio_chunks=audio_chunks,
-                    last_error=last_error,
                 )
 
                 elapsed = time.monotonic() - now

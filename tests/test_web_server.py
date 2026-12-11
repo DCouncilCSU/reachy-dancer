@@ -21,7 +21,7 @@ def test_api_state_and_config_patch() -> None:
     assert state_resp.status_code == 200
     state_json = state_resp.json()
     assert state_json["config"]["mic_source"] == "reachy"
-    assert state_json["active_style"] == "groove"
+    assert state_json["choreo"]["active_style"] == "groove"
     assert state_json["choreo"]["phrase_segment"] == "core"
     assert state_json["choreo"]["style_blend"] == 1.0
 
@@ -38,9 +38,15 @@ def test_api_state_and_config_patch() -> None:
     with client.websocket_connect("/ws") as ws:
         msg = ws.receive_json()
         assert "features" in msg
-        assert "pose" in msg
+        assert "pose" not in msg
         assert "choreo" in msg
         assert msg["config"]["mic_source"] == "system"
+
+    reset_resp = client.post("/api/phrase/reset")
+    assert reset_resp.status_code == 200
+    assert reset_resp.json() == {"ok": True}
+    assert telemetry.consume_phrase_reset() is True
+    assert telemetry.consume_phrase_reset() is False
 
 
 def test_register_routes_with_premouunted_static_root() -> None:
@@ -53,6 +59,5 @@ def test_register_routes_with_premouunted_static_root() -> None:
     client = TestClient(app)
     assert client.get("/").status_code == 200
     assert client.get("/api/state").status_code == 200
-    assert client.get("/api/debug").status_code == 200
     with client.websocket_connect("/ws") as ws:
         assert "features" in ws.receive_json()

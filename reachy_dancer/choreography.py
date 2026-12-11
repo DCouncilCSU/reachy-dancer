@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from reachy_dancer.audio_analyzer import AudioFeatures
 from reachy_dancer.config import DanceConfig
@@ -18,6 +18,14 @@ class SmoothingProfile:
     transient_attack: float
     transient_release: float
     sway_speed: float
+
+    def lerp(self, other: "SmoothingProfile", t: float) -> "SmoothingProfile":
+        u = 1.0 - t
+        return SmoothingProfile(
+            transient_attack=u * self.transient_attack + t * other.transient_attack,
+            transient_release=u * self.transient_release + t * other.transient_release,
+            sway_speed=u * self.sway_speed + t * other.sway_speed,
+        )
 
 
 SMOOTHING_PROFILES: dict[str, SmoothingProfile] = {
@@ -90,9 +98,6 @@ class TargetPose:
             body_yaw_deg=self.body_yaw_deg + other.body_yaw_deg,
         )
 
-    def to_dict(self) -> dict[str, float]:
-        return asdict(self)
-
 
 class ChoreographyEngine:
     """Stateful 50Hz procedural dance generator with layered musical mapping."""
@@ -108,10 +113,12 @@ class ChoreographyEngine:
         self._prev_style: str | None = None
         self._style_blend = 1.0
         self._snare_impulse = 0.0
+        self._snare_sign = 1.0
         self._kick_impulse = 0.0
         self._drop_impulse = 0.0
         self._clock_weight = 0.25
         self._beat_count = 0
+        self._phrase_beat = 0
         self._time = 0.0
         self._style_change_time = -10.0
         self._style_change_beat = -100
@@ -122,7 +129,7 @@ class ChoreographyEngine:
 
     def state_dict(self) -> dict[str, object]:
         """Return internal choreography state for live UI telemetry."""
-        beat_in_phrase = self._beat_count % 32
+        beat_in_phrase = self._phrase_beat % 32
         if beat_in_phrase < 16:
             phrase_segment = "core"
         elif beat_in_phrase < 24:
@@ -152,9 +159,21 @@ class ChoreographyEngine:
             neutral_profile = SmoothingProfile(transient_attack=5.0, transient_release=5.0, sway_speed=5.0)
             return self._smooth_toward(TargetPose(), dt=dt, profile=neutral_profile)
 
-        self._snare_impulse = 1.0 if features.snare_onset else self._snare_impulse * math.exp(-12.0 * dt)
+        if features.snare_onset:
+            self._snare_sign = -self._snare_sign
+            self._snare_impulse = 1.0
+        else:
+            self._snare_impulse *= math.exp(-12.0 * dt)
+
         self._kick_impulse = 1.0 if features.kick_onset else self._kick_impulse * math.exp(-10.0 * dt)
         self._drop_impulse *= math.exp(-4.5 * dt)
+
+        # Smooth clock_weight so confidence shifts (e.g. tempo re-acquisition) never cause visual jumps
+        target_clock_weight = 0.25 + 0.75 * max(0.0, min(1.0, features.bpm_confidence))
+        clock_alpha = 1.0 - math.exp(-4.0 * dt)
+        self._clock_weight += clock_alpha * (target_clock_weight - self._clock_weight)
+        self._beat_count = features.beat_count
+        self._phrase_beat = features.phrase_beat % 32
 
         next_style = self._select_style(features, config)
         if next_style != self._active_style:
@@ -172,14 +191,16 @@ class ChoreographyEngine:
                 self._prev_style = None
 
         amp = config.energy_scale * (0.65 + 0.45 * min(1.0, features.energy + 0.35 * features.kick))
-        target = self._compose_pose(self._active_style, features, amp)
+        target = self._compose_pose(self._active_style, features, amp, self._clock_weight)
+        profile = SMOOTHING_PROFILES.get(self._active_style, SMOOTHING_PROFILES["groove"])
 
         if self._prev_style is not None and self._style_blend < 1.0:
-            prev_target = self._compose_pose(self._prev_style, features, amp)
+            prev_target = self._compose_pose(self._prev_style, features, amp, self._clock_weight)
             smooth_t = self._style_blend * self._style_blend * (3.0 - 2.0 * self._style_blend)
             target = prev_target.lerp(target, smooth_t)
+            prev_profile = SMOOTHING_PROFILES.get(self._prev_style, SMOOTHING_PROFILES["groove"])
+            profile = prev_profile.lerp(profile, smooth_t)
 
-        profile = SMOOTHING_PROFILES.get(self._active_style, SMOOTHING_PROFILES["groove"])
         return self._smooth_toward(target.clamped(), dt=dt, profile=profile)
 
     def _select_style(self, features: AudioFeatures, config: DanceConfig) -> str:
@@ -193,7 +214,7 @@ class ChoreographyEngine:
         elif features.section == "buildup":
             desired = "buildup"
         else:
-            phrase_slot = features.beat_count // 16
+            phrase_slot = (features.phrase_beat % 32) // 16
             desired = GROOVE_ROTATION[phrase_slot % len(GROOVE_ROTATION)]
 
         if desired == self._active_style:
@@ -201,23 +222,21 @@ class ChoreographyEngine:
 
         beats_held = features.beat_count - self._style_change_beat
         time_held = self._time - self._style_change_time
-        if time_held >= 4.0 and (beats_held >= 8 or self._active_style == "float"):
+
+        # Allow buildup -> hype to hit the drop promptly instead of waiting a full 4s dwell
+        fast_drop = self._active_style == "buildup" and desired == "hype" and time_held >= 1.5 and beats_held >= 2
+        normal_switch = time_held >= 4.0 and (beats_held >= 8 or self._active_style == "float")
+        if fast_drop or normal_switch:
             self._style_change_time = self._time
             self._style_change_beat = features.beat_count
             return desired
 
         return self._active_style
 
-    def _compose_pose(self, style: str, f: AudioFeatures, amp: float) -> TargetPose:
+    def _compose_pose(self, style: str, f: AudioFeatures, amp: float, clock_weight: float) -> TargetPose:
         """Compose a TargetPose from style groove, 3-band accents, and 32-beat phrase arc."""
-        # Weight beat-locked motion by tempo confidence so unlocked intros stay musical
-        conf = max(0.0, min(1.0, f.bpm_confidence))
-        clock_weight = 0.25 + 0.75 * conf
-        self._clock_weight = clock_weight
-        self._beat_count = f.beat_count
-
         # 32-beat phrase structure: bars 1-4 core, bars 5-6 B-variation, bars 7-8 turnaround
-        beat_in_phrase = f.beat_count % 32
+        beat_in_phrase = f.phrase_beat % 32
         is_b_section = 16 <= beat_in_phrase < 24
         turnaround_ramp = (
             max(0.0, min(1.0, (beat_in_phrase - 24 + f.beat_phase) / 8.0))
@@ -269,7 +288,7 @@ class ChoreographyEngine:
     @staticmethod
     def _sway_angle(f: AudioFeatures, sway_freq: float) -> float:
         period_beats = max(1, int(round(2.0 / sway_freq)))
-        return math.pi * sway_freq * ((f.beat_count % period_beats) + f.beat_phase)
+        return math.pi * sway_freq * ((f.phrase_beat % period_beats) + f.beat_phase)
 
     def _band_accents(
         self,
@@ -281,9 +300,8 @@ class ChoreographyEngine:
         hihat_scale: float,
     ) -> TargetPose:
         """Audio-driven 3-band accents (kick, snare, hi-hat) layered over base groove."""
-        kick_drive = 0.55 * f.kick + 0.55 * self._kick_impulse + 0.35 * self._drop_impulse
-        snare_dir = 1.0 if (f.beat_count % 2 == 0) else -1.0
-        snare_drive = (0.45 * f.snare + 0.75 * self._snare_impulse) * snare_dir
+        kick_drive = 0.55 * f.kick + 0.55 * self._kick_impulse
+        snare_drive = (0.45 * f.snare + 0.75 * self._snare_impulse) * self._snare_sign
 
         # High-frequency antenna shimmer driven by hi-hat envelope
         hat_osc = math.sin(8.0 * math.pi * f.beat_phase * clock_weight + self._time * 16.0)
@@ -296,8 +314,8 @@ class ChoreographyEngine:
             roll_deg=amp * (3.8 * snare_scale * snare_drive + 1.2 * hihat_flutter),
             pitch_deg=amp * (5.2 * kick_scale * kick_drive - 1.5 * snare_scale * abs(snare_drive)),
             yaw_deg=amp * (3.5 * snare_scale * snare_drive + 1.0 * hihat_flutter),
-            antenna_right_deg=amp * (11.0 * snare_scale * snare_drive + 6.5 * hihat_flutter + 8.0 * self._drop_impulse),
-            antenna_left_deg=amp * (-11.0 * snare_scale * snare_drive - 6.5 * hihat_flutter + 8.0 * self._drop_impulse),
+            antenna_right_deg=amp * (11.0 * snare_scale * snare_drive + 6.5 * hihat_flutter),
+            antenna_left_deg=amp * (-11.0 * snare_scale * snare_drive - 6.5 * hihat_flutter),
             body_yaw_deg=0.0,
         )
 
@@ -387,14 +405,14 @@ class ChoreographyEngine:
         roll_sin = math.sin(sway - self._ROLL_LAG) * clock_weight * turn_sign
 
         return TargetPose(
-            x_mm=amp * (3.0 * bounce + 2.0 * self._drop_impulse),
+            x_mm=amp * (3.0 * bounce + 2.4 * self._drop_impulse),
             y_mm=amp * (5.5 * body_sin),
-            z_mm=4.5 + amp * (-4.8 * bounce - 2.0 * self._drop_impulse),
+            z_mm=4.5 + amp * (-4.8 * bounce - 2.8 * self._drop_impulse),
             roll_deg=amp * (10.0 * roll_sin + drift_roll),
-            pitch_deg=amp * (8.5 * bounce + 3.0 * self._drop_impulse + drift_pitch),
+            pitch_deg=amp * (8.5 * bounce + 3.8 * self._drop_impulse + drift_pitch),
             yaw_deg=amp * (15.0 * yaw_sin + drift_yaw),
-            antenna_right_deg=amp * (12.0 * math.sin(theta) * clock_weight + drift_ant),
-            antenna_left_deg=amp * (12.0 * math.sin(theta) * clock_weight - 0.6 * drift_ant),
+            antenna_right_deg=amp * (12.0 * math.sin(theta) * clock_weight + 9.0 * self._drop_impulse + drift_ant),
+            antenna_left_deg=amp * (12.0 * math.sin(theta) * clock_weight + 9.0 * self._drop_impulse - 0.6 * drift_ant),
             body_yaw_deg=amp * (22.0 * body_sin + 0.5 * drift_yaw),
         )
 
@@ -444,10 +462,13 @@ class ChoreographyEngine:
         max_body_deg = 85.0 * dt
         max_ant_deg = 160.0 * dt
         c = self._current
+        # Downward z_mm motion is the kick punch (fast attack); upward is rebound (smooth release)
+        z_speed = profile.transient_attack if target.z_mm < c.z_mm else profile.transient_release
+        z_alpha = 1.0 - math.exp(-z_speed * dt)
         self._current = TargetPose(
             x_mm=self._asymmetric_step(c.x_mm, target.x_mm, dt, profile.transient_attack, profile.transient_release, max_mm),
             y_mm=self._slew_step(c.y_mm, target.y_mm, sway_alpha, max_mm),
-            z_mm=self._asymmetric_step(c.z_mm, target.z_mm, dt, profile.transient_attack, profile.transient_release, max_mm),
+            z_mm=self._slew_step(c.z_mm, target.z_mm, z_alpha, max_mm),
             roll_deg=self._slew_step(c.roll_deg, target.roll_deg, sway_alpha, max_head_deg),
             pitch_deg=self._asymmetric_step(
                 c.pitch_deg, target.pitch_deg, dt, profile.transient_attack, profile.transient_release, max_head_deg

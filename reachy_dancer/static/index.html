@@ -121,10 +121,6 @@
       font-weight: 600; min-width: 84px;
     }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    canvas {
-      width: 100%; height: 224px; background: var(--subpanel);
-      border-radius: 8px; display: block; flex: 1;
-    }
     .beat-pips { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
     .beat-pip {
       width: 10px; height: 10px; border-radius: 3px;
@@ -219,12 +215,11 @@
 
       <div class="card">
         <div class="card-header">
-          <h2>Live Pose Preview</h2>
+          <h2>Dance Style</h2>
           <div class="header-badges">
             <span class="badge accent w-style" id="styleVal">groove</span>
           </div>
         </div>
-        <canvas id="preview" width="380" height="224"></canvas>
       </div>
     </div>
 
@@ -240,6 +235,7 @@
             <span class="beat-pip"></span>
             <span class="beat-pip"></span>
           </div>
+          <button id="beatOneBtn" type="button" title="Snap 32-beat phrase to Bar 1, Beat 1" style="padding: 4px 10px; font-size: 0.78rem;">Beat 1</button>
         </div>
       </div>
 
@@ -306,8 +302,6 @@
 
   <script>
     const el = (id) => document.getElementById(id);
-    const canvas = el("preview");
-    const ctx = canvas.getContext("2d");
     const beatPips = Array.from(el("beatPips").children);
 
     let currentEnabled = true;
@@ -346,6 +340,18 @@
     }
 
     el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled }, true);
+    el("beatOneBtn").onclick = async () => {
+      try {
+        const resp = await fetch("/api/phrase/reset", { method: "POST" });
+        if (resp.ok) {
+          const btn = el("beatOneBtn");
+          btn.classList.add("primary");
+          setTimeout(() => btn.classList.remove("primary"), 220);
+        }
+      } catch (_err) {
+        // Ignore transient network errors
+      }
+    };
     el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value }, true);
     el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value }, true);
     el("sensitivity").oninput = (e) => {
@@ -364,101 +370,6 @@
       el("latVal").textContent = e.target.value + " ms";
       patchConfig({ latency_offset_ms: Number(e.target.value) });
     };
-
-    function drawPreview(pose, features) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Beat phase ring (top-left) with pulse glow
-      const ringX = 42;
-      const ringY = 42;
-      const ringR = 22;
-      ctx.beginPath();
-      ctx.arc(ringX, ringY, ringR, 0, Math.PI * 2);
-      ctx.strokeStyle = "#1f2630";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(ringX, ringY, ringR, -Math.PI / 2, -Math.PI / 2 + features.beat_phase * Math.PI * 2);
-      ctx.strokeStyle = features.is_active ? "#58a6ff" : "#2a313c";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      const pulse = features.is_active ? (features.beat_pulse || 0) : 0;
-      ctx.beginPath();
-      ctx.arc(ringX, ringY - ringR, 3 + pulse * 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = pulse > 0.35 ? "#ff6b6b" : "#58a6ff";
-      ctx.fill();
-
-      // Body / Torso base showing body_yaw_deg
-      const baseX = canvas.width / 2;
-      const baseY = canvas.height - 28;
-      const bodyRad = (pose.body_yaw_deg * Math.PI) / 180;
-      const bodyShiftX = Math.sin(bodyRad) * 26;
-
-      ctx.save();
-      ctx.translate(baseX, baseY);
-      ctx.fillStyle = "#1f2630";
-      ctx.strokeStyle = "#3b4554";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-54, -18, 108, 30, 14);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#58a6ff";
-      ctx.beginPath();
-      ctx.roundRect(bodyShiftX - 10, -14, 20, 6, 3);
-      ctx.fill();
-      ctx.restore();
-
-      // Head position + subtle depth scale from x_mm
-      const cx = canvas.width / 2 + pose.y_mm * 2.4 + bodyShiftX * 0.35;
-      const cy = canvas.height / 2 + 8 - pose.z_mm * 1.9 + pose.pitch_deg * 0.55;
-      const depthScale = 1 + (pose.x_mm || 0) * 0.014;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(depthScale, depthScale);
-      ctx.rotate((pose.roll_deg * Math.PI) / 180);
-
-      // Antennas
-      const drawAntenna = (xOff, angleDeg) => {
-        ctx.save();
-        ctx.translate(xOff, -34);
-        ctx.rotate((angleDeg * Math.PI) / 180);
-        ctx.strokeStyle = "#8b949e";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, -34);
-        ctx.stroke();
-        ctx.fillStyle = "#58a6ff";
-        ctx.beginPath();
-        ctx.arc(0, -36, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      };
-      drawAntenna(-26, pose.antenna_left_deg);
-      drawAntenna(26, pose.antenna_right_deg);
-
-      // Head
-      ctx.fillStyle = "#e6edf3";
-      ctx.beginPath();
-      ctx.roundRect(-48, -36, 96, 68, 22);
-      ctx.fill();
-
-      // Eyes shifted by head yaw + subtle pitch offset
-      const eyeOffsetX = pose.yaw_deg * 0.45;
-      const eyeOffsetY = pose.pitch_deg * 0.28;
-      ctx.fillStyle = "#0e1117";
-      ctx.beginPath();
-      ctx.arc(-18 + eyeOffsetX, -4 + eyeOffsetY, 9, 0, Math.PI * 2);
-      ctx.arc(18 + eyeOffsetX, -4 + eyeOffsetY, 9, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
-    }
 
     function syncRange(id, labelId, val, formatter) {
       const input = el(id);
@@ -535,7 +446,7 @@
       el("rmsVal").textContent = (f.rms || 0).toFixed(3);
 
       // Single fixed-width style badge (shows crossfade inline without shifting layout)
-      const activeStyle = choreo.active_style || data.active_style || "groove";
+      const activeStyle = choreo.active_style || "groove";
       const blend = choreo.style_blend !== undefined ? choreo.style_blend : 1.0;
       el("styleVal").textContent =
         choreo.prev_style && blend < 0.99
@@ -543,8 +454,9 @@
           : activeStyle;
 
       // 32-beat phrase timeline
-      const barNum = choreo.bar_in_phrase || ((Math.floor((f.beat_count || 0) % 32 / 4)) + 1);
-      const beatNum = choreo.beat_in_bar || (((f.beat_count || 0) % 4) + 1);
+      const phraseBeat = f.phrase_beat !== undefined ? f.phrase_beat : ((f.beat_count || 0) % 32);
+      const barNum = choreo.bar_in_phrase || (Math.floor(phraseBeat / 4) + 1);
+      const beatNum = choreo.beat_in_bar || ((phraseBeat % 4) + 1);
       const seg = choreo.phrase_segment || "core";
       el("barBeatLabel").textContent = `Bar ${barNum}/8 · Beat ${beatNum}/4`;
       const segLabels = { core: "Core", variation: "B-Variation", turnaround: "Turnaround" };
@@ -574,7 +486,6 @@
       syncRange("energyScale", "ampVal", cfg.energy_scale, (v) => Number(v).toFixed(2) + "x");
       syncRange("latencyOffset", "latVal", cfg.latency_offset_ms, (v) => Math.round(v) + " ms");
 
-      drawPreview(data.pose, f);
     }
 
     let wsConnected = false;

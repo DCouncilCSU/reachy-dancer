@@ -212,6 +212,7 @@ def test_all_styles_stay_within_safe_limits_across_phrase() -> None:
                         beat_phase=phase,
                         beat_pulse=1.0 if step_idx == 0 else 0.15,
                         beat_count=beat,
+                        phrase_beat=beat,
                         phrase_progress=(beat + phase) / 32.0,
                         section="drop" if style == "hype" else style,
                     ),
@@ -228,4 +229,90 @@ def test_all_styles_stay_within_safe_limits_across_phrase() -> None:
                 assert -30.0 <= pose.body_yaw_deg <= 30.0
                 assert -2.0 <= pose.z_mm <= 14.0
                 assert pose.z_mm >= (-2.0 + 0.25 * (abs(pose.pitch_deg) + abs(pose.roll_deg)) - 1e-6)
+
+
+def test_backbeat_snare_onsets_alternate_antenna_direction() -> None:
+    engine = ChoreographyEngine()
+    cfg = DanceConfig(enabled=True, style_mode="groove")
+
+    # Beat 1 (odd backbeat) snare hit
+    hit1 = engine.step(
+        AudioFeatures(is_active=True, snare=0.9, snare_onset=True, energy=0.6, bpm_confidence=0.0, beat_count=1, section="groove"),
+        cfg,
+        dt=0.02,
+    )
+    diff1 = hit1.antenna_right_deg - hit1.antenna_left_deg
+
+    # Decay between hits
+    for _ in range(25):
+        engine.step(
+            AudioFeatures(is_active=True, snare=0.0, snare_onset=False, energy=0.3, bpm_confidence=0.0, beat_count=2, section="groove"),
+            cfg,
+            dt=0.02,
+        )
+
+    # Beat 3 (also odd backbeat) snare hit should flip to the opposite direction
+    hit2 = engine.step(
+        AudioFeatures(is_active=True, snare=0.9, snare_onset=True, energy=0.6, bpm_confidence=0.0, beat_count=3, section="groove"),
+        cfg,
+        dt=0.02,
+    )
+    diff2 = hit2.antenna_right_deg - hit2.antenna_left_deg
+    assert diff1 * diff2 < 0.0
+
+
+def test_buildup_transitions_promptly_to_hype_on_drop() -> None:
+    engine = ChoreographyEngine()
+    cfg = DanceConfig(enabled=True, style_mode="auto")
+
+    # Enter buildup for 1.8 seconds (~4 beats)
+    for idx in range(90):
+        engine.step(
+            AudioFeatures(
+                is_active=True,
+                energy=0.65,
+                bpm_confidence=0.85,
+                beat_count=idx // 20,
+                phrase_progress=0.8,
+                section="buildup",
+            ),
+            cfg,
+            dt=0.02,
+        )
+    assert engine.active_style == "buildup"
+
+    # Drop hits -> should switch promptly without waiting a full 4s dwell
+    engine.step(
+        AudioFeatures(
+            is_active=True,
+            kick=1.0,
+            kick_onset=True,
+            energy=0.95,
+            bpm_confidence=0.85,
+            beat_count=5,
+            section="drop",
+        ),
+        cfg,
+        dt=0.02,
+    )
+    assert engine.active_style == "hype"
+    assert engine.state_dict()["drop_impulse"] > 0.9
+
+
+def test_downward_z_kick_attack_is_faster_than_upward_release() -> None:
+    from reachy_dancer.choreography import SMOOTHING_PROFILES
+
+    profile = SMOOTHING_PROFILES["hype"]
+    down_engine = ChoreographyEngine()
+    down_engine._current = TargetPose(z_mm=6.0)
+    down_pose = down_engine._smooth_toward(TargetPose(z_mm=2.0), dt=0.02, profile=profile)
+    down_delta = abs(6.0 - down_pose.z_mm)
+
+    up_engine = ChoreographyEngine()
+    up_engine._current = TargetPose(z_mm=2.0)
+    up_pose = up_engine._smooth_toward(TargetPose(z_mm=6.0), dt=0.02, profile=profile)
+    up_delta = abs(up_pose.z_mm - 2.0)
+
+    assert down_delta > up_delta
+
 

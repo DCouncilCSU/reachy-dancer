@@ -16,7 +16,6 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from reachy_dancer.audio_analyzer import AudioFeatures
-from reachy_dancer.choreography import TargetPose
 from reachy_dancer.config import ConfigStore
 
 logger = logging.getLogger("reachy_dancer.web")
@@ -24,13 +23,11 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 
 class TelemetryStore:
-    """Thread-safe holder for the latest audio features, pose, and status."""
+    """Thread-safe holder for the latest audio features and status."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._features = AudioFeatures()
-        self._pose = TargetPose()
-        self._active_style = "groove"
         self._choreo_state: dict[str, Any] = {
             "active_style": "groove",
             "prev_style": None,
@@ -43,50 +40,41 @@ class TelemetryStore:
         }
         self._mic_active = "reachy"
         self._mic_error: str | None = None
-        self._loop_ticks = 0
-        self._audio_chunks = 0
-        self._last_error: str | None = None
+        self._phrase_reset_requested = False
+
+    def request_phrase_reset(self) -> None:
+        """Request a manual Bar 1 / Beat 1 phrase snap on the next control tick."""
+        with self._lock:
+            self._phrase_reset_requested = True
+
+    def consume_phrase_reset(self) -> bool:
+        """Return True once if a manual phrase reset was requested."""
+        with self._lock:
+            requested = self._phrase_reset_requested
+            self._phrase_reset_requested = False
+            return requested
 
     def update(
         self,
         features: AudioFeatures,
-        pose: TargetPose,
-        active_style: str,
         mic_active: str,
         mic_error: str | None = None,
-        loop_ticks: int = 0,
-        audio_chunks: int = 0,
-        last_error: str | None = None,
         choreo_state: dict[str, Any] | None = None,
     ) -> None:
         with self._lock:
             self._features = features
-            self._pose = pose
-            self._active_style = active_style
             if choreo_state is not None:
                 self._choreo_state = dict(choreo_state)
-            else:
-                self._choreo_state["active_style"] = active_style
             self._mic_active = mic_active
             self._mic_error = mic_error
-            self._loop_ticks = loop_ticks
-            self._audio_chunks = audio_chunks
-            self._last_error = last_error
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
                 "features": asdict(self._features),
-                "pose": self._pose.to_dict(),
-                "active_style": self._active_style,
                 "choreo": dict(self._choreo_state),
                 "mic_active": self._mic_active,
                 "mic_error": self._mic_error,
-                "debug": {
-                    "loop_ticks": self._loop_ticks,
-                    "audio_chunks": self._audio_chunks,
-                    "last_error": self._last_error,
-                },
             }
 
 
@@ -123,17 +111,16 @@ def register_routes(
         snap["config"] = config_store.snapshot().to_dict()
         return snap
 
-    @app.get("/api/debug")
-    async def get_debug() -> dict[str, Any]:
-        snap = telemetry.snapshot()
-        snap["config"] = config_store.snapshot().to_dict()
-        return snap
-
     @app.post("/api/config")
     async def patch_config(patch: ConfigPatch) -> dict[str, Any]:
         updates = {k: v for k, v in patch.model_dump().items() if v is not None}
         updated = config_store.update(**updates)
         return {"config": updated.to_dict()}
+
+    @app.post("/api/phrase/reset")
+    async def reset_phrase() -> dict[str, bool]:
+        telemetry.request_phrase_reset()
+        return {"ok": True}
 
     @app.websocket("/ws")
     async def ws_telemetry(websocket: WebSocket) -> None:
