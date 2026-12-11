@@ -30,7 +30,17 @@ class TelemetryStore:
         self._lock = threading.Lock()
         self._features = AudioFeatures()
         self._pose = TargetPose()
-        self._active_style = "nod"
+        self._active_style = "groove"
+        self._choreo_state: dict[str, Any] = {
+            "active_style": "groove",
+            "prev_style": None,
+            "style_blend": 1.0,
+            "clock_weight": 0.25,
+            "phrase_segment": "core",
+            "bar_in_phrase": 1,
+            "beat_in_bar": 1,
+            "drop_impulse": 0.0,
+        }
         self._mic_active = "reachy"
         self._mic_error: str | None = None
         self._loop_ticks = 0
@@ -47,11 +57,16 @@ class TelemetryStore:
         loop_ticks: int = 0,
         audio_chunks: int = 0,
         last_error: str | None = None,
+        choreo_state: dict[str, Any] | None = None,
     ) -> None:
         with self._lock:
             self._features = features
             self._pose = pose
             self._active_style = active_style
+            if choreo_state is not None:
+                self._choreo_state = dict(choreo_state)
+            else:
+                self._choreo_state["active_style"] = active_style
             self._mic_active = mic_active
             self._mic_error = mic_error
             self._loop_ticks = loop_ticks
@@ -64,6 +79,7 @@ class TelemetryStore:
                 "features": asdict(self._features),
                 "pose": self._pose.to_dict(),
                 "active_style": self._active_style,
+                "choreo": dict(self._choreo_state),
                 "mic_active": self._mic_active,
                 "mic_error": self._mic_error,
                 "debug": {

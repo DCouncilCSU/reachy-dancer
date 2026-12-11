@@ -78,3 +78,154 @@ def test_auto_style_switches_with_section() -> None:
     assert engine.active_style == "float"
     assert pose.antenna_right_deg > 10.0
     assert pose.antenna_left_deg > 10.0
+
+
+def test_buildup_section_selects_buildup_and_rises_with_phrase() -> None:
+    engine = ChoreographyEngine()
+    cfg = DanceConfig(enabled=True, style_mode="auto")
+
+    early = AudioFeatures(
+        is_active=True,
+        energy=0.55,
+        bpm_confidence=0.9,
+        beat_phase=0.25,
+        beat_pulse=0.2,
+        beat_count=4,
+        phrase_progress=0.1,
+        section="buildup",
+    )
+    for _ in range(30):
+        early_pose = engine.step(early, cfg, dt=0.02)
+    assert engine.active_style == "buildup"
+
+    late = AudioFeatures(
+        is_active=True,
+        energy=0.75,
+        bpm_confidence=0.9,
+        beat_phase=0.25,
+        beat_pulse=0.2,
+        beat_count=28,
+        phrase_progress=0.95,
+        section="buildup",
+    )
+    for _ in range(40):
+        late_pose = engine.step(late, cfg, dt=0.02)
+    assert late_pose.z_mm > early_pose.z_mm
+    assert late_pose.pitch_deg < early_pose.pitch_deg
+
+
+def test_kick_uses_x_mm_and_hihat_drives_antennas() -> None:
+    cfg = DanceConfig(enabled=True, style_mode="groove")
+
+    kick_engine = ChoreographyEngine()
+    kick_feat = AudioFeatures(
+        is_active=True,
+        kick=1.0,
+        kick_onset=True,
+        energy=0.8,
+        bpm_confidence=0.9,
+        beat_phase=0.0,
+        beat_pulse=1.0,
+        section="groove",
+    )
+    for _ in range(15):
+        kick_pose = kick_engine.step(kick_feat, cfg, dt=0.02)
+    assert kick_pose.x_mm > 1.0
+
+    quiet_hat_engine = ChoreographyEngine()
+    bright_hat_engine = ChoreographyEngine()
+    max_diff = 0.0
+    for idx in range(30):
+        base = AudioFeatures(
+            is_active=True,
+            energy=0.4,
+            hihat=0.0,
+            bpm_confidence=0.8,
+            beat_phase=(idx * 0.04) % 1.0,
+            section="groove",
+        )
+        bright = AudioFeatures(
+            is_active=True,
+            energy=0.4,
+            hihat=1.0,
+            bpm_confidence=0.8,
+            beat_phase=(idx * 0.04) % 1.0,
+            section="groove",
+        )
+        p0 = quiet_hat_engine.step(base, cfg, dt=0.02)
+        p1 = bright_hat_engine.step(bright, cfg, dt=0.02)
+        max_diff = max(max_diff, abs(p1.antenna_right_deg - p0.antenna_right_deg))
+    assert max_diff > 1.5
+
+
+def test_bpm_confidence_scales_periodic_sway() -> None:
+    cfg = DanceConfig(enabled=True, style_mode="sway")
+    low_engine = ChoreographyEngine()
+    high_engine = ChoreographyEngine()
+
+    for idx in range(40):
+        low_pose = low_engine.step(
+            AudioFeatures(
+                is_active=True,
+                energy=0.5,
+                bpm_confidence=0.0,
+                beat_phase=0.5,
+                beat_count=0,
+                section="groove",
+            ),
+            cfg,
+            dt=0.02,
+        )
+        high_pose = high_engine.step(
+            AudioFeatures(
+                is_active=True,
+                energy=0.5,
+                bpm_confidence=1.0,
+                beat_phase=0.5,
+                beat_count=0,
+                section="groove",
+            ),
+            cfg,
+            dt=0.02,
+        )
+    assert abs(high_pose.body_yaw_deg) > abs(low_pose.body_yaw_deg) * 1.5
+
+
+def test_all_styles_stay_within_safe_limits_across_phrase() -> None:
+    for style in ("groove", "sway", "buildup", "hype", "float"):
+        engine = ChoreographyEngine()
+        cfg = DanceConfig(enabled=True, energy_scale=1.5, style_mode=style)
+        for beat in range(32):
+            for step_idx in range(4):
+                phase = step_idx * 0.25
+                pose = engine.step(
+                    AudioFeatures(
+                        is_active=True,
+                        kick=1.0 if step_idx == 0 else 0.2,
+                        snare=1.0 if beat % 2 == 1 and step_idx == 0 else 0.2,
+                        hihat=0.9,
+                        kick_onset=(step_idx == 0),
+                        snare_onset=(beat % 2 == 1 and step_idx == 0),
+                        energy=0.95,
+                        bpm=126.0,
+                        bpm_confidence=0.95,
+                        beat_phase=phase,
+                        beat_pulse=1.0 if step_idx == 0 else 0.15,
+                        beat_count=beat,
+                        phrase_progress=(beat + phase) / 32.0,
+                        section="drop" if style == "hype" else style,
+                    ),
+                    cfg,
+                    dt=0.02,
+                )
+                assert -8.0 <= pose.x_mm <= 8.0
+                assert -8.0 <= pose.y_mm <= 8.0
+                assert -14.0 <= pose.roll_deg <= 14.0
+                assert -14.0 <= pose.pitch_deg <= 14.0
+                assert -24.0 <= pose.yaw_deg <= 24.0
+                assert -45.0 <= pose.antenna_right_deg <= 45.0
+                assert -45.0 <= pose.antenna_left_deg <= 45.0
+                assert -30.0 <= pose.body_yaw_deg <= 30.0
+                assert -2.0 <= pose.z_mm <= 14.0
+                assert pose.z_mm >= (-2.0 + 0.25 * (abs(pose.pitch_deg) + abs(pose.roll_deg)) - 1e-6)
+

@@ -19,22 +19,27 @@ def test_api_state_and_config_patch() -> None:
 
     state_resp = client.get("/api/state")
     assert state_resp.status_code == 200
-    assert state_resp.json()["config"]["mic_source"] == "reachy"
+    state_json = state_resp.json()
+    assert state_json["config"]["mic_source"] == "reachy"
+    assert state_json["active_style"] == "groove"
+    assert state_json["choreo"]["phrase_segment"] == "core"
+    assert state_json["choreo"]["style_blend"] == 1.0
 
     patch_resp = client.post(
         "/api/config",
-        json={"mic_source": "system", "style_mode": "sway", "latency_offset_ms": 65.0},
+        json={"mic_source": "system", "style_mode": "buildup", "latency_offset_ms": 65.0},
     )
     assert patch_resp.status_code == 200
     cfg = patch_resp.json()["config"]
     assert cfg["mic_source"] == "system"
-    assert cfg["style_mode"] == "sway"
+    assert cfg["style_mode"] == "buildup"
     assert cfg["latency_offset_ms"] == 65.0
 
     with client.websocket_connect("/ws") as ws:
         msg = ws.receive_json()
         assert "features" in msg
         assert "pose" in msg
+        assert "choreo" in msg
         assert msg["config"]["mic_source"] == "system"
 
 

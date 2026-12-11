@@ -8,6 +8,7 @@
     :root {
       --bg: #0e1117;
       --panel: #161b22;
+      --subpanel: #0b0e14;
       --border: #2a313c;
       --text: #e6edf3;
       --muted: #8b949e;
@@ -15,7 +16,9 @@
       --kick: #ff6b6b;
       --snare: #f7b955;
       --hihat: #4ecdc4;
+      --energy: #a371f7;
       --ok: #3fb950;
+      --warn: #d29922;
     }
     * { box-sizing: border-box; }
     body {
@@ -32,32 +35,121 @@
     }
     h1 { margin: 0; font-size: 1.4rem; }
     .badge {
-      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 500;
       background: #1f2937; border: 1px solid var(--border); color: var(--muted);
+      white-space: nowrap; flex-shrink: 0;
     }
+    .badge.w-status { width: 96px; }
+    .badge.w-lock { width: 94px; }
+    .badge.w-section { width: 88px; }
+    .badge.w-style { width: 136px; }
+    .badge.w-segment { width: 94px; }
     .badge.active { color: var(--ok); border-color: var(--ok); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.accent { color: var(--accent); border-color: var(--accent); }
+    .badge.sec-groove { color: var(--accent); border-color: var(--accent); }
+    .badge.sec-buildup { color: var(--snare); border-color: var(--snare); }
+    .badge.sec-drop { color: var(--kick); border-color: var(--kick); }
+    .badge.sec-breakdown, .badge.sec-quiet { color: var(--hihat); border-color: var(--hihat); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .card {
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 12px; padding: 16px;
+      display: flex; flex-direction: column;
     }
-    .card h2 { margin: 0 0 12px; font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .metrics { display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px; }
-    .bpm { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .bar-row { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 10px; margin: 8px 0; font-size: 0.85rem; }
-    .bar-track { height: 10px; background: #0b0e14; border-radius: 999px; overflow: hidden; }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px; min-height: 28px;
+    }
+    .card h2 {
+      margin: 0; font-size: 0.88rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
+    }
+    .header-badges { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .metrics {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .bpm-wrap { display: flex; align-items: baseline; gap: 8px; }
+    .bpm {
+      font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      line-height: 1; display: inline-block; min-width: 3ch; text-align: right;
+    }
+    .beat-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--border); transition: transform 60ms ease-out, background 60ms linear;
+      display: inline-block; flex-shrink: 0;
+    }
+    .bar-row {
+      display: grid; grid-template-columns: 76px 1fr 48px;
+      align-items: center; gap: 10px; margin: 7px 0; font-size: 0.84rem;
+    }
+    .bar-label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .onset-dot {
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+      background: var(--border); opacity: 0.35; transition: opacity 80ms linear;
+    }
+    .onset-dot.lit { opacity: 1; }
+    .bar-track {
+      position: relative; height: 10px; background: var(--subpanel);
+      border-radius: 999px; overflow: hidden;
+    }
     .bar-fill { height: 100%; width: 0%; transition: width 40ms linear; border-radius: 999px; }
-    .control { margin: 12px 0; }
-    .control label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; color: var(--muted); }
+    .gate-marker {
+      position: absolute; top: 0; bottom: 0; width: 2px;
+      background: var(--text); opacity: 0.85; pointer-events: none;
+    }
+    .sub-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums;
+      text-align: right; white-space: nowrap;
+    }
+    .control { margin: 11px 0; }
+    .control label {
+      display: flex; justify-content: space-between;
+      font-size: 0.84rem; margin-bottom: 4px; color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
     input[type="range"] { width: 100%; accent-color: var(--accent); }
     select, button {
       background: #21262d; color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; cursor: pointer;
+      border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; cursor: pointer;
     }
-    button.primary { background: var(--accent); color: #0b0e14; border-color: var(--accent); font-weight: 600; }
+    button.primary {
+      background: var(--accent); color: #0b0e14; border-color: var(--accent);
+      font-weight: 600; min-width: 84px;
+    }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    canvas { width: 100%; height: 190px; background: #0b0e14; border-radius: 8px; display: block; }
-    .error { color: var(--kick); font-size: 0.85rem; margin-top: 8px; }
+    canvas {
+      width: 100%; height: 224px; background: var(--subpanel);
+      border-radius: 8px; display: block; flex: 1;
+    }
+    .beat-pips { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
+    .beat-pip {
+      width: 10px; height: 10px; border-radius: 3px;
+      background: var(--subpanel); border: 1px solid var(--border);
+    }
+    .beat-pip.on { background: var(--accent); border-color: var(--accent); }
+    .phrase-track {
+      position: relative; height: 24px; border-radius: 8px; overflow: hidden;
+      background: var(--subpanel); border: 1px solid var(--border);
+      display: grid; grid-template-columns: 50% 25% 25%;
+    }
+    .phrase-zone {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; color: var(--muted); border-right: 1px solid var(--border);
+      user-select: none; white-space: nowrap;
+    }
+    .phrase-zone:last-child { border-right: none; }
+    .phrase-zone.active-zone { color: var(--text); background: rgba(88, 166, 255, 0.12); }
+    .phrase-playhead {
+      position: absolute; top: 0; bottom: 0; width: 3px;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      pointer-events: none; left: 0%;
+    }
+    .error { color: var(--kick); font-size: 0.82rem; margin-top: 8px; display: none; }
+    .error.visible { display: block; }
   </style>
 </head>
 <body>
@@ -68,45 +160,108 @@
         <span style="color: var(--muted); font-size: 0.85rem;">On-board Procedural Music &amp; Beat Choreography</span>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
-        <span id="statusBadge" class="badge">Connecting...</span>
+        <span id="statusBadge" class="badge w-status">Connecting</span>
         <button id="toggleBtn" class="primary">Pause</button>
       </div>
     </header>
 
     <div class="grid">
       <div class="card">
-        <h2>Audio &amp; Beat Clock</h2>
+        <div class="card-header">
+          <h2>Audio &amp; Beat Clock</h2>
+          <div class="header-badges">
+            <span class="badge w-lock" id="lockBadge">Idle</span>
+            <span class="badge w-section" id="sectionVal">silent</span>
+          </div>
+        </div>
+
         <div class="metrics">
-          <div><span id="bpmVal" class="bpm">120</span> <span style="color:var(--muted)">BPM</span></div>
-          <div class="badge" id="sectionVal">silent</div>
-          <div class="badge" id="styleVal">nod</div>
+          <div class="bpm-wrap">
+            <span id="beatDot" class="beat-dot"></span>
+            <span id="bpmVal" class="bpm">120</span>
+            <span style="color:var(--muted)">BPM</span>
+          </div>
+          <div class="sub-readout" style="min-width: 112px;">
+            Confidence: <span id="confPct">0%</span>
+          </div>
         </div>
+
         <div class="bar-row">
-          <span>Kick</span>
+          <span class="bar-label"><span id="kickDot" class="onset-dot" style="background:var(--kick)"></span>Kick</span>
           <div class="bar-track"><div id="kickBar" class="bar-fill" style="background:var(--kick)"></div></div>
-          <span id="kickPct">0%</span>
+          <span id="kickPct" class="sub-readout">0%</span>
         </div>
         <div class="bar-row">
-          <span>Snare</span>
+          <span class="bar-label"><span id="snareDot" class="onset-dot" style="background:var(--snare)"></span>Snare</span>
           <div class="bar-track"><div id="snareBar" class="bar-fill" style="background:var(--snare)"></div></div>
-          <span id="snarePct">0%</span>
+          <span id="snarePct" class="sub-readout">0%</span>
         </div>
         <div class="bar-row">
-          <span>Hi-hat</span>
+          <span class="bar-label"><span class="onset-dot" style="visibility:hidden"></span>Hi-hat</span>
           <div class="bar-track"><div id="hihatBar" class="bar-fill" style="background:var(--hihat)"></div></div>
-          <span id="hihatPct">0%</span>
+          <span id="hihatPct" class="sub-readout">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label"><span class="onset-dot" style="visibility:hidden"></span>Energy</span>
+          <div class="bar-track"><div id="energyBar" class="bar-fill" style="background:var(--energy)"></div></div>
+          <span id="energyPct" class="sub-readout">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label" title="Input RMS vs Noise Gate threshold">RMS / Gate</span>
+          <div class="bar-track">
+            <div id="rmsBar" class="bar-fill" style="background:var(--ok)"></div>
+            <div id="gateMarker" class="gate-marker" style="left:12.5%"></div>
+          </div>
+          <span id="rmsVal" class="sub-readout">0.000</span>
         </div>
         <div id="micError" class="error"></div>
       </div>
 
       <div class="card">
-        <h2>Live Pose Preview</h2>
-        <canvas id="preview" width="360" height="190"></canvas>
+        <div class="card-header">
+          <h2>Live Pose Preview</h2>
+          <div class="header-badges">
+            <span class="badge accent w-style" id="styleVal">groove</span>
+          </div>
+        </div>
+        <canvas id="preview" width="380" height="224"></canvas>
       </div>
     </div>
 
     <div class="card">
-      <h2>Controls</h2>
+      <div class="card-header">
+        <h2>32-Beat Phrase</h2>
+        <div class="header-badges">
+          <span class="badge w-segment" id="phraseSegBadge">Core</span>
+          <span class="sub-readout" id="barBeatLabel" style="min-width: 118px;">Bar 1/8 · Beat 1/4</span>
+          <div class="beat-pips" id="beatPips">
+            <span class="beat-pip"></span>
+            <span class="beat-pip"></span>
+            <span class="beat-pip"></span>
+            <span class="beat-pip"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phrase-track">
+        <div id="zoneCore" class="phrase-zone">Bars 1–4 · Core</div>
+        <div id="zoneVar" class="phrase-zone">Bars 5–6 · B-Var</div>
+        <div id="zoneTurn" class="phrase-zone">Bars 7–8 · Turnaround</div>
+        <div id="phrasePlayhead" class="phrase-playhead"></div>
+      </div>
+
+      <div class="bar-row" style="margin: 12px 0 0;">
+        <span class="bar-label" title="How strongly motion follows the beat clock vs raw audio envelopes">Clock Mix</span>
+        <div class="bar-track"><div id="clockBar" class="bar-fill" style="background:var(--accent)"></div></div>
+        <span id="clockPct" class="sub-readout">25%</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Controls</h2>
+        <span id="configStatus" class="sub-readout"></span>
+      </div>
       <div class="grid">
         <div>
           <div class="control">
@@ -120,6 +275,7 @@
                 <option value="auto">Style: Auto DJ</option>
                 <option value="groove">Style: House Groove</option>
                 <option value="sway">Style: Side Sway</option>
+                <option value="buildup">Style: Buildup Riser</option>
                 <option value="hype">Style: Hype / Drop</option>
                 <option value="float">Style: Breakdown Float</option>
               </select>
@@ -146,29 +302,52 @@
         </div>
       </div>
     </div>
-
-    <div class="card" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--muted);">
-      <div>Diagnostics: <span id="diagLine">initializing...</span></div>
-    </div>
   </div>
 
   <script>
     const el = (id) => document.getElementById(id);
     const canvas = el("preview");
     const ctx = canvas.getContext("2d");
-    let currentEnabled = true;
+    const beatPips = Array.from(el("beatPips").children);
 
-    async function patchConfig(patch) {
-      await fetch("/api/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+    let currentEnabled = true;
+    let kickFlashUntil = 0;
+    let snareFlashUntil = 0;
+    let pendingPatch = {};
+    let patchTimer = null;
+
+    async function flushPatch() {
+      patchTimer = null;
+      const payload = pendingPatch;
+      pendingPatch = {};
+      if (Object.keys(payload).length === 0) return;
+      try {
+        const resp = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        el("configStatus").textContent = resp.ok ? "" : `save error (${resp.status})`;
+      } catch (err) {
+        el("configStatus").textContent = "save failed";
+      }
     }
 
-    el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled });
-    el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value });
-    el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value });
+    function patchConfig(patch, immediate = false) {
+      Object.assign(pendingPatch, patch);
+      if (immediate) {
+        if (patchTimer) clearTimeout(patchTimer);
+        flushPatch();
+        return;
+      }
+      if (!patchTimer) {
+        patchTimer = setTimeout(flushPatch, 50);
+      }
+    }
+
+    el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled }, true);
+    el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value }, true);
+    el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value }, true);
     el("sensitivity").oninput = (e) => {
       el("sensVal").textContent = Number(e.target.value).toFixed(2) + "x";
       patchConfig({ sensitivity: Number(e.target.value) });
@@ -188,18 +367,59 @@
 
     function drawPreview(pose, features) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const cx = canvas.width / 2 + pose.y_mm * 2.2;
-      const cy = canvas.height / 2 + 12 - pose.z_mm * 1.8 + pose.pitch_deg * 0.6;
 
-      // Beat phase ring
+      // Beat phase ring (top-left) with pulse glow
+      const ringX = 42;
+      const ringY = 42;
+      const ringR = 22;
       ctx.beginPath();
-      ctx.arc(44, 44, 24, -Math.PI / 2, -Math.PI / 2 + features.beat_phase * Math.PI * 2);
+      ctx.arc(ringX, ringY, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = "#1f2630";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(ringX, ringY, ringR, -Math.PI / 2, -Math.PI / 2 + features.beat_phase * Math.PI * 2);
       ctx.strokeStyle = features.is_active ? "#58a6ff" : "#2a313c";
       ctx.lineWidth = 4;
       ctx.stroke();
 
+      const pulse = features.is_active ? (features.beat_pulse || 0) : 0;
+      ctx.beginPath();
+      ctx.arc(ringX, ringY - ringR, 3 + pulse * 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = pulse > 0.35 ? "#ff6b6b" : "#58a6ff";
+      ctx.fill();
+
+      // Body / Torso base showing body_yaw_deg
+      const baseX = canvas.width / 2;
+      const baseY = canvas.height - 28;
+      const bodyRad = (pose.body_yaw_deg * Math.PI) / 180;
+      const bodyShiftX = Math.sin(bodyRad) * 26;
+
+      ctx.save();
+      ctx.translate(baseX, baseY);
+      ctx.fillStyle = "#1f2630";
+      ctx.strokeStyle = "#3b4554";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-54, -18, 108, 30, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#58a6ff";
+      ctx.beginPath();
+      ctx.roundRect(bodyShiftX - 10, -14, 20, 6, 3);
+      ctx.fill();
+      ctx.restore();
+
+      // Head position + subtle depth scale from x_mm
+      const cx = canvas.width / 2 + pose.y_mm * 2.4 + bodyShiftX * 0.35;
+      const cy = canvas.height / 2 + 8 - pose.z_mm * 1.9 + pose.pitch_deg * 0.55;
+      const depthScale = 1 + (pose.x_mm || 0) * 0.014;
+
       ctx.save();
       ctx.translate(cx, cy);
+      ctx.scale(depthScale, depthScale);
       ctx.rotate((pose.roll_deg * Math.PI) / 180);
 
       // Antennas
@@ -228,85 +448,152 @@
       ctx.roundRect(-48, -36, 96, 68, 22);
       ctx.fill();
 
-      // Eyes
-      const eyeOffset = pose.yaw_deg * 0.45;
+      // Eyes shifted by head yaw + subtle pitch offset
+      const eyeOffsetX = pose.yaw_deg * 0.45;
+      const eyeOffsetY = pose.pitch_deg * 0.28;
       ctx.fillStyle = "#0e1117";
       ctx.beginPath();
-      ctx.arc(-18 + eyeOffset, -4, 9, 0, Math.PI * 2);
-      ctx.arc(18 + eyeOffset, -4, 9, 0, Math.PI * 2);
+      ctx.arc(-18 + eyeOffsetX, -4 + eyeOffsetY, 9, 0, Math.PI * 2);
+      ctx.arc(18 + eyeOffsetX, -4 + eyeOffsetY, 9, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
     }
 
+    function syncRange(id, labelId, val, formatter) {
+      const input = el(id);
+      if (document.activeElement !== input) {
+        input.value = String(val);
+        el(labelId).textContent = formatter(val);
+      }
+    }
+
     function applyState(data) {
       const f = data.features;
       const cfg = data.config;
-      currentEnabled = cfg.enabled;
+      const choreo = data.choreo || {};
+      const now = performance.now();
 
+      currentEnabled = cfg.enabled;
       el("toggleBtn").textContent = cfg.enabled ? "Pause" : "Resume";
       el("statusBadge").textContent = f.is_active ? "Listening" : "Idle";
-      el("statusBadge").className = "badge" + (f.is_active ? " active" : "");
+      el("statusBadge").className = "badge w-status" + (f.is_active ? " active" : "");
 
+      // Beat & confidence
       el("bpmVal").textContent = Math.round(f.bpm);
-      el("sectionVal").textContent = f.section;
-      el("styleVal").textContent = data.active_style;
-      el("micActiveLabel").textContent = "active: " + data.mic_active;
-      el("micError").textContent = data.mic_error || "";
+      const conf = Math.max(0, Math.min(1, f.bpm_confidence || 0));
+      el("confPct").textContent = Math.round(conf * 100) + "%";
+      const lockBadge = el("lockBadge");
+      if (!f.is_active) {
+        lockBadge.textContent = "Idle";
+        lockBadge.className = "badge w-lock";
+      } else if (conf >= 0.55) {
+        lockBadge.textContent = "Beat Locked";
+        lockBadge.className = "badge w-lock active";
+      } else if (conf >= 0.25) {
+        lockBadge.textContent = "Tracking";
+        lockBadge.className = "badge w-lock warn";
+      } else {
+        lockBadge.textContent = "Searching";
+        lockBadge.className = "badge w-lock";
+      }
 
+      const beatDot = el("beatDot");
+      const pulse = f.is_active ? (f.beat_pulse || 0) : 0;
+      beatDot.style.background = pulse > 0.35 ? "var(--kick)" : (f.is_active ? "var(--accent)" : "var(--border)");
+      beatDot.style.transform = `scale(${1 + pulse * 0.6})`;
+
+      // Section badge (fixed width, color-coded)
+      const secEl = el("sectionVal");
+      secEl.textContent = f.section;
+      secEl.className = "badge w-section sec-" + f.section;
+
+      // Onset flash dots (hold 120ms so brief onsets are visible)
+      if (f.kick_onset) kickFlashUntil = now + 120;
+      if (f.snare_onset) snareFlashUntil = now + 120;
+      el("kickDot").className = "onset-dot" + (now < kickFlashUntil ? " lit" : "");
+      el("snareDot").className = "onset-dot" + (now < snareFlashUntil ? " lit" : "");
+
+      // EQ & Energy bars
       const setBar = (id, pctId, val) => {
-        const p = Math.min(100, Math.round(val * 100));
+        const p = Math.max(0, Math.min(100, Math.round((val || 0) * 100)));
         el(id).style.width = p + "%";
         el(pctId).textContent = p + "%";
       };
       setBar("kickBar", "kickPct", f.kick);
       setBar("snareBar", "snarePct", f.snare);
       setBar("hihatBar", "hihatPct", f.hihat);
+      setBar("energyBar", "energyPct", f.energy);
+
+      // RMS vs Noise Gate meter
+      const rmsMax = 0.12;
+      const rmsPct = Math.max(0, Math.min(100, ((f.rms || 0) / rmsMax) * 100));
+      const gatePct = Math.max(0, Math.min(100, ((cfg.noise_gate || 0.015) / rmsMax) * 100));
+      el("rmsBar").style.width = rmsPct.toFixed(1) + "%";
+      el("rmsBar").style.background = (f.rms || 0) >= cfg.noise_gate ? "var(--ok)" : "var(--muted)";
+      el("gateMarker").style.left = gatePct.toFixed(1) + "%";
+      el("rmsVal").textContent = (f.rms || 0).toFixed(3);
+
+      // Single fixed-width style badge (shows crossfade inline without shifting layout)
+      const activeStyle = choreo.active_style || data.active_style || "groove";
+      const blend = choreo.style_blend !== undefined ? choreo.style_blend : 1.0;
+      el("styleVal").textContent =
+        choreo.prev_style && blend < 0.99
+          ? `${choreo.prev_style} → ${activeStyle}`
+          : activeStyle;
+
+      // 32-beat phrase timeline
+      const barNum = choreo.bar_in_phrase || ((Math.floor((f.beat_count || 0) % 32 / 4)) + 1);
+      const beatNum = choreo.beat_in_bar || (((f.beat_count || 0) % 4) + 1);
+      const seg = choreo.phrase_segment || "core";
+      el("barBeatLabel").textContent = `Bar ${barNum}/8 · Beat ${beatNum}/4`;
+      const segLabels = { core: "Core", variation: "B-Variation", turnaround: "Turnaround" };
+      el("phraseSegBadge").textContent = segLabels[seg] || seg;
+      el("phraseSegBadge").className =
+        "badge w-segment" + (seg === "turnaround" ? " warn" : (seg === "variation" ? " accent" : ""));
+      el("zoneCore").className = "phrase-zone" + (seg === "core" ? " active-zone" : "");
+      el("zoneVar").className = "phrase-zone" + (seg === "variation" ? " active-zone" : "");
+      el("zoneTurn").className = "phrase-zone" + (seg === "turnaround" ? " active-zone" : "");
+      el("phrasePlayhead").style.left = Math.max(0, Math.min(100, (f.phrase_progress || 0) * 100)).toFixed(2) + "%";
+      beatPips.forEach((pip, idx) => {
+        pip.className = "beat-pip" + (f.is_active && idx === beatNum - 1 ? " on" : "");
+      });
+
+      setBar("clockBar", "clockPct", choreo.clock_weight !== undefined ? choreo.clock_weight : 0.25);
+
+      // Mic & controls sync
+      el("micActiveLabel").textContent = "active: " + data.mic_active;
+      const errEl = el("micError");
+      errEl.textContent = data.mic_error || "";
+      errEl.className = "error" + (data.mic_error ? " visible" : "");
 
       if (document.activeElement !== el("micSource")) el("micSource").value = cfg.mic_source;
       if (document.activeElement !== el("styleMode")) el("styleMode").value = cfg.style_mode;
+      syncRange("sensitivity", "sensVal", cfg.sensitivity, (v) => Number(v).toFixed(2) + "x");
+      syncRange("noiseGate", "gateVal", cfg.noise_gate, (v) => Number(v).toFixed(3));
+      syncRange("energyScale", "ampVal", cfg.energy_scale, (v) => Number(v).toFixed(2) + "x");
+      syncRange("latencyOffset", "latVal", cfg.latency_offset_ms, (v) => Math.round(v) + " ms");
 
       drawPreview(data.pose, f);
     }
 
     let wsConnected = false;
-    let wsState = "connecting";
-    let httpState = "pending";
-    let lastClientErr = "";
-
-    function updateDiag(data) {
-      const dbg = (data && data.debug) || {};
-      const parts = [
-        `ws=${wsState}`,
-        `http=${httpState}`,
-        `ticks=${dbg.loop_ticks ?? "-"}`,
-        `chunks=${dbg.audio_chunks ?? "-"}`,
-      ];
-      if (dbg.last_error) parts.push(`robot_err=${dbg.last_error}`);
-      if (lastClientErr) parts.push(`ui_err=${lastClientErr}`);
-      el("diagLine").textContent = parts.join(" | ");
-    }
 
     function applyStateSafe(data) {
       try {
         applyState(data);
-        lastClientErr = "";
       } catch (err) {
-        lastClientErr = String(err);
+        console.error("UI state update error:", err);
       }
-      updateDiag(data);
     }
 
     async function pollFallback() {
       if (wsConnected) return;
       try {
         const resp = await fetch("/api/state", { cache: "no-store" });
-        httpState = String(resp.status);
         if (resp.ok) applyStateSafe(await resp.json());
-        else updateDiag(null);
-      } catch (err) {
-        httpState = "err:" + String(err);
-        updateDiag(null);
+      } catch (_err) {
+        // Retry on next interval
       }
     }
     setInterval(pollFallback, 150);
@@ -314,20 +601,15 @@
 
     function connectWS() {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      wsState = "connecting";
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
-      ws.onopen = () => { wsConnected = true; wsState = "open"; };
+      ws.onopen = () => { wsConnected = true; };
       ws.onmessage = (ev) => applyStateSafe(JSON.parse(ev.data));
-      ws.onclose = (ev) => {
+      ws.onclose = () => {
         wsConnected = false;
-        wsState = `closed(${ev.code})`;
-        updateDiag(null);
         setTimeout(connectWS, 1000);
       };
       ws.onerror = () => {
         wsConnected = false;
-        wsState = "error";
-        updateDiag(null);
       };
     }
     connectWS();
