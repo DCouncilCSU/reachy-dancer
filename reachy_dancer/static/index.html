@@ -8,6 +8,7 @@
     :root {
       --bg: #0e1117;
       --panel: #161b22;
+      --subpanel: #0b0e14;
       --border: #2a313c;
       --text: #e6edf3;
       --muted: #8b949e;
@@ -15,7 +16,9 @@
       --kick: #ff6b6b;
       --snare: #f7b955;
       --hihat: #4ecdc4;
+      --energy: #a371f7;
       --ok: #3fb950;
+      --warn: #d29922;
     }
     * { box-sizing: border-box; }
     body {
@@ -25,39 +28,129 @@
       color: var(--text);
       padding: 20px;
     }
-    .container { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
+    .container { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
     header {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 12px;
     }
     h1 { margin: 0; font-size: 1.4rem; }
     .badge {
-      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 500;
       background: #1f2937; border: 1px solid var(--border); color: var(--muted);
     }
     .badge.active { color: var(--ok); border-color: var(--ok); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.accent { color: var(--accent); border-color: var(--accent); }
+    .badge.sec-groove { color: var(--accent); border-color: var(--accent); }
+    .badge.sec-buildup { color: var(--snare); border-color: var(--snare); }
+    .badge.sec-drop { color: var(--kick); border-color: var(--kick); }
+    .badge.sec-breakdown, .badge.sec-quiet { color: var(--hihat); border-color: var(--hihat); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
     .card {
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 12px; padding: 16px;
     }
-    .card h2 { margin: 0 0 12px; font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .metrics { display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px; }
-    .bpm { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .bar-row { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 10px; margin: 8px 0; font-size: 0.85rem; }
-    .bar-track { height: 10px; background: #0b0e14; border-radius: 999px; overflow: hidden; }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .card h2 {
+      margin: 0; font-size: 0.9rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .metrics {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+    }
+    .bpm-wrap { display: flex; align-items: baseline; gap: 8px; }
+    .bpm { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    .beat-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--border); transition: transform 60ms ease-out, background 60ms linear;
+      display: inline-block;
+    }
+    .bar-row {
+      display: grid; grid-template-columns: 76px 1fr 44px;
+      align-items: center; gap: 10px; margin: 8px 0; font-size: 0.84rem;
+    }
+    .bar-label { display: flex; align-items: center; gap: 6px; }
+    .onset-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--border); opacity: 0.35; transition: opacity 80ms linear, box-shadow 80ms linear;
+    }
+    .onset-dot.lit { opacity: 1; }
+    .bar-track {
+      position: relative; height: 10px; background: var(--subpanel);
+      border-radius: 999px; overflow: hidden;
+    }
     .bar-fill { height: 100%; width: 0%; transition: width 40ms linear; border-radius: 999px; }
+    .gate-marker {
+      position: absolute; top: 0; bottom: 0; width: 2px;
+      background: var(--text); opacity: 0.85; pointer-events: none;
+    }
+    .sub-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
     .control { margin: 12px 0; }
-    .control label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; color: var(--muted); }
+    .control label {
+      display: flex; justify-content: space-between;
+      font-size: 0.84rem; margin-bottom: 4px; color: var(--muted);
+    }
     input[type="range"] { width: 100%; accent-color: var(--accent); }
     select, button {
       background: #21262d; color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; cursor: pointer;
+      border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; cursor: pointer;
     }
     button.primary { background: var(--accent); color: #0b0e14; border-color: var(--accent); font-weight: 600; }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    canvas { width: 100%; height: 190px; background: #0b0e14; border-radius: 8px; display: block; }
-    .error { color: var(--kick); font-size: 0.85rem; margin-top: 8px; }
+    canvas { width: 100%; height: 205px; background: var(--subpanel); border-radius: 8px; display: block; }
+    .pose-readout {
+      margin-top: 10px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .pose-cell {
+      background: var(--subpanel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between;
+      gap: 6px; white-space: nowrap;
+    }
+    .pose-cell strong { color: var(--text); font-weight: 600; }
+    .phrase-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 0.84rem;
+    }
+    .beat-pips { display: inline-flex; gap: 5px; align-items: center; }
+    .beat-pip {
+      width: 10px; height: 10px; border-radius: 3px;
+      background: var(--subpanel); border: 1px solid var(--border);
+    }
+    .beat-pip.on { background: var(--accent); border-color: var(--accent); }
+    .phrase-track {
+      position: relative; height: 24px; border-radius: 8px; overflow: hidden;
+      background: var(--subpanel); border: 1px solid var(--border);
+      display: grid; grid-template-columns: 50% 25% 25%;
+    }
+    .phrase-zone {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; color: var(--muted); border-right: 1px solid var(--border);
+      user-select: none;
+    }
+    .phrase-zone:last-child { border-right: none; }
+    .phrase-zone.active-zone { color: var(--text); background: rgba(88, 166, 255, 0.12); }
+    .phrase-playhead {
+      position: absolute; top: 0; bottom: 0; width: 3px;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      pointer-events: none; left: 0%;
+    }
+    .choreo-meters {
+      margin-top: 12px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+    }
+    .error { color: var(--kick); font-size: 0.82rem; margin-top: 8px; min-height: 1em; }
   </style>
 </head>
 <body>
@@ -75,38 +168,116 @@
 
     <div class="grid">
       <div class="card">
-        <h2>Audio &amp; Beat Clock</h2>
+        <div class="card-header">
+          <h2>Audio &amp; Beat Clock</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge" id="lockBadge">Searching</span>
+            <span class="badge" id="sectionVal">silent</span>
+          </div>
+        </div>
+
         <div class="metrics">
-          <div><span id="bpmVal" class="bpm">120</span> <span style="color:var(--muted)">BPM</span></div>
-          <div class="badge" id="sectionVal">silent</div>
-          <div class="badge" id="styleVal">nod</div>
+          <div class="bpm-wrap">
+            <span id="beatDot" class="beat-dot"></span>
+            <span id="bpmVal" class="bpm">120</span>
+            <span style="color:var(--muted)">BPM</span>
+          </div>
+          <div class="sub-readout">
+            <div>Confidence: <span id="confPct">0%</span></div>
+            <div>Last beat: <span id="lastBeatVal">-</span></div>
+          </div>
         </div>
+
         <div class="bar-row">
-          <span>Kick</span>
+          <span class="bar-label"><span id="kickDot" class="onset-dot" style="background:var(--kick)"></span>Kick</span>
           <div class="bar-track"><div id="kickBar" class="bar-fill" style="background:var(--kick)"></div></div>
-          <span id="kickPct">0%</span>
+          <span id="kickPct" class="sub-readout">0%</span>
         </div>
         <div class="bar-row">
-          <span>Snare</span>
+          <span class="bar-label"><span id="snareDot" class="onset-dot" style="background:var(--snare)"></span>Snare</span>
           <div class="bar-track"><div id="snareBar" class="bar-fill" style="background:var(--snare)"></div></div>
-          <span id="snarePct">0%</span>
+          <span id="snarePct" class="sub-readout">0%</span>
         </div>
         <div class="bar-row">
-          <span>Hi-hat</span>
+          <span class="bar-label"><span class="onset-dot" style="visibility:hidden"></span>Hi-hat</span>
           <div class="bar-track"><div id="hihatBar" class="bar-fill" style="background:var(--hihat)"></div></div>
-          <span id="hihatPct">0%</span>
+          <span id="hihatPct" class="sub-readout">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label"><span class="onset-dot" style="visibility:hidden"></span>Energy</span>
+          <div class="bar-track"><div id="energyBar" class="bar-fill" style="background:var(--energy)"></div></div>
+          <span id="energyPct" class="sub-readout">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label" title="Input RMS vs Noise Gate threshold">RMS / Gate</span>
+          <div class="bar-track">
+            <div id="rmsBar" class="bar-fill" style="background:var(--ok)"></div>
+            <div id="gateMarker" class="gate-marker" style="left:12.5%"></div>
+          </div>
+          <span id="rmsVal" class="sub-readout">0.000</span>
         </div>
         <div id="micError" class="error"></div>
       </div>
 
       <div class="card">
-        <h2>Live Pose Preview</h2>
-        <canvas id="preview" width="360" height="190"></canvas>
+        <div class="card-header">
+          <h2>Live Pose Preview</h2>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="badge accent" id="styleVal">groove</span>
+            <span class="badge" id="blendBadge" style="display:none"></span>
+          </div>
+        </div>
+        <canvas id="preview" width="380" height="205"></canvas>
+        <div class="pose-readout">
+          <div class="pose-cell"><span>X / Y / Z</span><strong id="poseXYZ">0 / 0 / 0</strong></div>
+          <div class="pose-cell"><span>P / R / Y</span><strong id="posePRY">0 / 0 / 0</strong></div>
+          <div class="pose-cell"><span>Body Yaw</span><strong id="poseBody">0°</strong></div>
+          <div class="pose-cell"><span>Ant L / R</span><strong id="poseAnt">0° / 0°</strong></div>
+        </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Controls</h2>
+      <div class="card-header">
+        <h2>Choreography &amp; 32-Beat Phrase</h2>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span class="badge" id="phraseSegBadge">Core</span>
+          <span class="sub-readout" id="barBeatLabel">Bar 1 / 8 · Beat 1 / 4</span>
+          <div class="beat-pips" id="beatPips">
+            <span class="beat-pip"></span>
+            <span class="beat-pip"></span>
+            <span class="beat-pip"></span>
+            <span class="beat-pip"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phrase-track">
+        <div id="zoneCore" class="phrase-zone">Bars 1–4 · Core</div>
+        <div id="zoneVar" class="phrase-zone">Bars 5–6 · B-Var</div>
+        <div id="zoneTurn" class="phrase-zone">Bars 7–8 · Turnaround</div>
+        <div id="phrasePlayhead" class="phrase-playhead"></div>
+      </div>
+
+      <div class="choreo-meters">
+        <div class="bar-row" style="margin:0;">
+          <span class="bar-label" title="How strongly motion follows the beat clock vs raw audio envelopes">Clock Mix</span>
+          <div class="bar-track"><div id="clockBar" class="bar-fill" style="background:var(--accent)"></div></div>
+          <span id="clockPct" class="sub-readout">25%</span>
+        </div>
+        <div class="bar-row" style="margin:0;">
+          <span class="bar-label" title="Style crossfade completion">Style Blend</span>
+          <div class="bar-track"><div id="blendBar" class="bar-fill" style="background:var(--hihat)"></div></div>
+          <span id="blendPct" class="sub-readout">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Controls</h2>
+        <span id="configStatus" class="sub-readout"></span>
+      </div>
       <div class="grid">
         <div>
           <div class="control">
@@ -120,6 +291,7 @@
                 <option value="auto">Style: Auto DJ</option>
                 <option value="groove">Style: House Groove</option>
                 <option value="sway">Style: Side Sway</option>
+                <option value="buildup">Style: Buildup Riser</option>
                 <option value="hype">Style: Hype / Drop</option>
                 <option value="float">Style: Breakdown Float</option>
               </select>
@@ -156,19 +328,46 @@
     const el = (id) => document.getElementById(id);
     const canvas = el("preview");
     const ctx = canvas.getContext("2d");
-    let currentEnabled = true;
+    const beatPips = Array.from(el("beatPips").children);
 
-    async function patchConfig(patch) {
-      await fetch("/api/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+    let currentEnabled = true;
+    let kickFlashUntil = 0;
+    let snareFlashUntil = 0;
+    let pendingPatch = {};
+    let patchTimer = null;
+
+    async function flushPatch() {
+      patchTimer = null;
+      const payload = pendingPatch;
+      pendingPatch = {};
+      if (Object.keys(payload).length === 0) return;
+      try {
+        const resp = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        el("configStatus").textContent = resp.ok ? "" : `save error (${resp.status})`;
+      } catch (err) {
+        el("configStatus").textContent = "save failed";
+      }
     }
 
-    el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled });
-    el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value });
-    el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value });
+    function patchConfig(patch, immediate = false) {
+      Object.assign(pendingPatch, patch);
+      if (immediate) {
+        if (patchTimer) clearTimeout(patchTimer);
+        flushPatch();
+        return;
+      }
+      if (!patchTimer) {
+        patchTimer = setTimeout(flushPatch, 50);
+      }
+    }
+
+    el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled }, true);
+    el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value }, true);
+    el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value }, true);
     el("sensitivity").oninput = (e) => {
       el("sensVal").textContent = Number(e.target.value).toFixed(2) + "x";
       patchConfig({ sensitivity: Number(e.target.value) });
@@ -188,18 +387,61 @@
 
     function drawPreview(pose, features) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const cx = canvas.width / 2 + pose.y_mm * 2.2;
-      const cy = canvas.height / 2 + 12 - pose.z_mm * 1.8 + pose.pitch_deg * 0.6;
 
-      // Beat phase ring
+      // Beat phase ring (top-left) with pulse glow
+      const ringX = 42;
+      const ringY = 42;
+      const ringR = 22;
       ctx.beginPath();
-      ctx.arc(44, 44, 24, -Math.PI / 2, -Math.PI / 2 + features.beat_phase * Math.PI * 2);
+      ctx.arc(ringX, ringY, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = "#1f2630";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(ringX, ringY, ringR, -Math.PI / 2, -Math.PI / 2 + features.beat_phase * Math.PI * 2);
       ctx.strokeStyle = features.is_active ? "#58a6ff" : "#2a313c";
       ctx.lineWidth = 4;
       ctx.stroke();
 
+      // Pulse dot at 12 o'clock on the ring
+      const pulse = features.is_active ? (features.beat_pulse || 0) : 0;
+      ctx.beginPath();
+      ctx.arc(ringX, ringY - ringR, 3 + pulse * 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = pulse > 0.35 ? "#ff6b6b" : "#58a6ff";
+      ctx.fill();
+
+      // Body / Torso base showing body_yaw_deg
+      const baseX = canvas.width / 2;
+      const baseY = canvas.height - 26;
+      const bodyRad = (pose.body_yaw_deg * Math.PI) / 180;
+      const bodyShiftX = Math.sin(bodyRad) * 26;
+
+      ctx.save();
+      ctx.translate(baseX, baseY);
+      ctx.fillStyle = "#1f2630";
+      ctx.strokeStyle = "#3b4554";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-54, -18, 108, 30, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Body facing indicator pill
+      ctx.fillStyle = "#58a6ff";
+      ctx.beginPath();
+      ctx.roundRect(bodyShiftX - 10, -14, 20, 6, 3);
+      ctx.fill();
+      ctx.restore();
+
+      // Head position + subtle depth scale from x_mm
+      const cx = canvas.width / 2 + pose.y_mm * 2.4 + bodyShiftX * 0.35;
+      const cy = canvas.height / 2 + 6 - pose.z_mm * 1.9 + pose.pitch_deg * 0.55;
+      const depthScale = 1 + (pose.x_mm || 0) * 0.014;
+
       ctx.save();
       ctx.translate(cx, cy);
+      ctx.scale(depthScale, depthScale);
       ctx.rotate((pose.roll_deg * Math.PI) / 180);
 
       // Antennas
@@ -228,45 +470,143 @@
       ctx.roundRect(-48, -36, 96, 68, 22);
       ctx.fill();
 
-      // Eyes
-      const eyeOffset = pose.yaw_deg * 0.45;
+      // Eyes shifted by head yaw + subtle pitch offset
+      const eyeOffsetX = pose.yaw_deg * 0.45;
+      const eyeOffsetY = pose.pitch_deg * 0.28;
       ctx.fillStyle = "#0e1117";
       ctx.beginPath();
-      ctx.arc(-18 + eyeOffset, -4, 9, 0, Math.PI * 2);
-      ctx.arc(18 + eyeOffset, -4, 9, 0, Math.PI * 2);
+      ctx.arc(-18 + eyeOffsetX, -4 + eyeOffsetY, 9, 0, Math.PI * 2);
+      ctx.arc(18 + eyeOffsetX, -4 + eyeOffsetY, 9, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
     }
 
+    function syncRange(id, labelId, val, formatter) {
+      const input = el(id);
+      if (document.activeElement !== input) {
+        input.value = String(val);
+        el(labelId).textContent = formatter(val);
+      }
+    }
+
     function applyState(data) {
       const f = data.features;
       const cfg = data.config;
-      currentEnabled = cfg.enabled;
+      const choreo = data.choreo || {};
+      const now = performance.now();
 
+      currentEnabled = cfg.enabled;
       el("toggleBtn").textContent = cfg.enabled ? "Pause" : "Resume";
       el("statusBadge").textContent = f.is_active ? "Listening" : "Idle";
       el("statusBadge").className = "badge" + (f.is_active ? " active" : "");
 
+      // Beat & confidence
       el("bpmVal").textContent = Math.round(f.bpm);
-      el("sectionVal").textContent = f.section;
-      el("styleVal").textContent = data.active_style;
-      el("micActiveLabel").textContent = "active: " + data.mic_active;
-      el("micError").textContent = data.mic_error || "";
+      const conf = Math.max(0, Math.min(1, f.bpm_confidence || 0));
+      el("confPct").textContent = Math.round(conf * 100) + "%";
+      const lockBadge = el("lockBadge");
+      if (!f.is_active) {
+        lockBadge.textContent = "Idle";
+        lockBadge.className = "badge";
+      } else if (conf >= 0.55) {
+        lockBadge.textContent = "Beat Locked";
+        lockBadge.className = "badge active";
+      } else if (conf >= 0.25) {
+        lockBadge.textContent = "Tracking";
+        lockBadge.className = "badge warn";
+      } else {
+        lockBadge.textContent = "Searching";
+        lockBadge.className = "badge";
+      }
 
+      const beatDot = el("beatDot");
+      const pulse = f.is_active ? (f.beat_pulse || 0) : 0;
+      beatDot.style.background = pulse > 0.35 ? "var(--kick)" : (f.is_active ? "var(--accent)" : "var(--border)");
+      beatDot.style.transform = `scale(${1 + pulse * 0.6})`;
+
+      el("lastBeatVal").textContent = f.is_active ? (f.time_since_beat || 0).toFixed(1) + "s" : "-";
+
+      // Section badge (color-coded)
+      const secEl = el("sectionVal");
+      secEl.textContent = f.section;
+      secEl.className = "badge sec-" + f.section;
+
+      // Onset flash dots (hold 120ms so brief onsets are visible)
+      if (f.kick_onset) kickFlashUntil = now + 120;
+      if (f.snare_onset) snareFlashUntil = now + 120;
+      el("kickDot").className = "onset-dot" + (now < kickFlashUntil ? " lit" : "");
+      el("snareDot").className = "onset-dot" + (now < snareFlashUntil ? " lit" : "");
+
+      // EQ & Energy bars
       const setBar = (id, pctId, val) => {
-        const p = Math.min(100, Math.round(val * 100));
+        const p = Math.max(0, Math.min(100, Math.round((val || 0) * 100)));
         el(id).style.width = p + "%";
         el(pctId).textContent = p + "%";
       };
       setBar("kickBar", "kickPct", f.kick);
       setBar("snareBar", "snarePct", f.snare);
       setBar("hihatBar", "hihatPct", f.hihat);
+      setBar("energyBar", "energyPct", f.energy);
 
+      // RMS vs Noise Gate meter (0..0.12 scale matching noise gate slider)
+      const rmsMax = 0.12;
+      const rmsPct = Math.max(0, Math.min(100, ((f.rms || 0) / rmsMax) * 100));
+      const gatePct = Math.max(0, Math.min(100, ((cfg.noise_gate || 0.015) / rmsMax) * 100));
+      el("rmsBar").style.width = rmsPct.toFixed(1) + "%";
+      el("rmsBar").style.background = (f.rms || 0) >= cfg.noise_gate ? "var(--ok)" : "var(--muted)";
+      el("gateMarker").style.left = gatePct.toFixed(1) + "%";
+      el("rmsVal").textContent = (f.rms || 0).toFixed(3);
+
+      // Style & Crossfade state
+      const activeStyle = choreo.active_style || data.active_style || "groove";
+      const blend = choreo.style_blend !== undefined ? choreo.style_blend : 1.0;
+      el("styleVal").textContent = activeStyle;
+      const blendBadge = el("blendBadge");
+      if (choreo.prev_style && blend < 0.99) {
+        blendBadge.style.display = "inline-flex";
+        blendBadge.textContent = `${choreo.prev_style} → ${activeStyle} (${Math.round(blend * 100)}%)`;
+      } else {
+        blendBadge.style.display = "none";
+      }
+
+      // 32-beat phrase timeline
+      const barNum = choreo.bar_in_phrase || ((Math.floor((f.beat_count || 0) % 32 / 4)) + 1);
+      const beatNum = choreo.beat_in_bar || (((f.beat_count || 0) % 4) + 1);
+      const seg = choreo.phrase_segment || "core";
+      el("barBeatLabel").textContent = `Bar ${barNum} / 8 · Beat ${beatNum} / 4`;
+      const segLabels = { core: "Core", variation: "B-Variation", turnaround: "Turnaround" };
+      el("phraseSegBadge").textContent = segLabels[seg] || seg;
+      el("phraseSegBadge").className = "badge" + (seg === "turnaround" ? " warn" : (seg === "variation" ? " accent" : ""));
+      el("zoneCore").className = "phrase-zone" + (seg === "core" ? " active-zone" : "");
+      el("zoneVar").className = "phrase-zone" + (seg === "variation" ? " active-zone" : "");
+      el("zoneTurn").className = "phrase-zone" + (seg === "turnaround" ? " active-zone" : "");
+      el("phrasePlayhead").style.left = Math.max(0, Math.min(100, (f.phrase_progress || 0) * 100)).toFixed(2) + "%";
+      beatPips.forEach((pip, idx) => {
+        pip.className = "beat-pip" + (f.is_active && idx === beatNum - 1 ? " on" : "");
+      });
+
+      setBar("clockBar", "clockPct", choreo.clock_weight !== undefined ? choreo.clock_weight : 0.25);
+      setBar("blendBar", "blendPct", blend);
+
+      // Pose numeric readout
+      const p = data.pose;
+      el("poseXYZ").textContent = `${p.x_mm.toFixed(1)} / ${p.y_mm.toFixed(1)} / ${p.z_mm.toFixed(1)}`;
+      el("posePRY").textContent = `${p.pitch_deg.toFixed(0)}° / ${p.roll_deg.toFixed(0)}° / ${p.yaw_deg.toFixed(0)}°`;
+      el("poseBody").textContent = `${p.body_yaw_deg.toFixed(1)}°`;
+      el("poseAnt").textContent = `${p.antenna_left_deg.toFixed(0)}° / ${p.antenna_right_deg.toFixed(0)}°`;
+
+      // Mic & controls sync
+      el("micActiveLabel").textContent = "active: " + data.mic_active;
+      el("micError").textContent = data.mic_error || "";
       if (document.activeElement !== el("micSource")) el("micSource").value = cfg.mic_source;
       if (document.activeElement !== el("styleMode")) el("styleMode").value = cfg.style_mode;
+      syncRange("sensitivity", "sensVal", cfg.sensitivity, (v) => Number(v).toFixed(2) + "x");
+      syncRange("noiseGate", "gateVal", cfg.noise_gate, (v) => Number(v).toFixed(3));
+      syncRange("energyScale", "ampVal", cfg.energy_scale, (v) => Number(v).toFixed(2) + "x");
+      syncRange("latencyOffset", "latVal", cfg.latency_offset_ms, (v) => Math.round(v) + " ms");
 
-      drawPreview(data.pose, f);
+      drawPreview(p, f);
     }
 
     let wsConnected = false;

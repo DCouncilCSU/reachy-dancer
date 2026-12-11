@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Literal
 
 MicSource = Literal["reachy", "system"]
-StyleMode = Literal["auto", "groove", "sway", "hype", "float"]
+StyleMode = Literal["auto", "groove", "sway", "buildup", "hype", "float"]
 
 
 @dataclass
@@ -34,6 +34,7 @@ class DanceConfig:
             "auto",
             "groove",
             "sway",
+            "buildup",
             "hype",
             "float",
         ):

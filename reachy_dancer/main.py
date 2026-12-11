@@ -147,6 +147,7 @@ class ReachyDancerApp(ReachyMiniApp):
                     features=features,
                     pose=pose,
                     active_style=choreo.active_style,
+                    choreo_state=choreo.state_dict(),
                     mic_active=active_source_name or "none",
                     mic_error=mic_error,
                     loop_ticks=loop_ticks,
