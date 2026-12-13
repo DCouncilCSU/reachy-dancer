@@ -110,9 +110,6 @@ class ReachyDancerApp(ReachyMiniApp):
                     logger.warning(mic_error)
                     chunk = None
 
-                if self.telemetry.consume_phrase_reset():
-                    analyzer.snap_phrase_downbeat()
-
                 if chunk is not None and chunk.size > 0:
                     audio_chunks += 1
                     if audio_chunks == 1:
@@ -121,15 +118,13 @@ class ReachyDancerApp(ReachyMiniApp):
                         chunk,
                         sensitivity=cfg.sensitivity,
                         noise_gate=cfg.noise_gate,
-                        latency_offset_ms=cfg.latency_offset_ms,
                     )
                 else:
-                    # Feed silence so envelopes/phase decay cleanly if mic is idle
+                    # Feed silence so envelopes decay cleanly if mic is idle
                     features = analyzer.process_chunk(
                         np.zeros(0, dtype=np.float32),
                         sensitivity=cfg.sensitivity,
                         noise_gate=cfg.noise_gate,
-                        latency_offset_ms=cfg.latency_offset_ms,
                     )
 
                 now = time.monotonic()

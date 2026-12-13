@@ -41,17 +41,9 @@
       white-space: nowrap; flex-shrink: 0;
     }
     .badge.w-status { width: 96px; }
-    .badge.w-lock { width: 94px; }
-    .badge.w-section { width: 88px; }
     .badge.w-style { width: 136px; }
-    .badge.w-segment { width: 94px; }
     .badge.active { color: var(--ok); border-color: var(--ok); }
-    .badge.warn { color: var(--warn); border-color: var(--warn); }
     .badge.accent { color: var(--accent); border-color: var(--accent); }
-    .badge.sec-groove { color: var(--accent); border-color: var(--accent); }
-    .badge.sec-buildup { color: var(--snare); border-color: var(--snare); }
-    .badge.sec-drop { color: var(--kick); border-color: var(--kick); }
-    .badge.sec-breakdown, .badge.sec-quiet { color: var(--hihat); border-color: var(--hihat); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .card {
       background: var(--panel); border: 1px solid var(--border);
@@ -121,29 +113,6 @@
       font-weight: 600; min-width: 84px;
     }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .beat-pips { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; }
-    .beat-pip {
-      width: 10px; height: 10px; border-radius: 3px;
-      background: var(--subpanel); border: 1px solid var(--border);
-    }
-    .beat-pip.on { background: var(--accent); border-color: var(--accent); }
-    .phrase-track {
-      position: relative; height: 24px; border-radius: 8px; overflow: hidden;
-      background: var(--subpanel); border: 1px solid var(--border);
-      display: grid; grid-template-columns: 50% 25% 25%;
-    }
-    .phrase-zone {
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.72rem; color: var(--muted); border-right: 1px solid var(--border);
-      user-select: none; white-space: nowrap;
-    }
-    .phrase-zone:last-child { border-right: none; }
-    .phrase-zone.active-zone { color: var(--text); background: rgba(88, 166, 255, 0.12); }
-    .phrase-playhead {
-      position: absolute; top: 0; bottom: 0; width: 3px;
-      background: var(--accent); box-shadow: 0 0 8px var(--accent);
-      pointer-events: none; left: 0%;
-    }
     .error { color: var(--kick); font-size: 0.82rem; margin-top: 8px; display: none; }
     .error.visible { display: block; }
   </style>
@@ -164,21 +133,14 @@
     <div class="grid">
       <div class="card">
         <div class="card-header">
-          <h2>Audio &amp; Beat Clock</h2>
-          <div class="header-badges">
-            <span class="badge w-lock" id="lockBadge">Idle</span>
-            <span class="badge w-section" id="sectionVal">silent</span>
-          </div>
+          <h2>Live Audio</h2>
         </div>
 
         <div class="metrics">
           <div class="bpm-wrap">
             <span id="beatDot" class="beat-dot"></span>
             <span id="bpmVal" class="bpm">120</span>
-            <span style="color:var(--muted)">BPM</span>
-          </div>
-          <div class="sub-readout" style="min-width: 112px;">
-            Confidence: <span id="confPct">0%</span>
+            <span style="color:var(--muted)">BPM (approx)</span>
           </div>
         </div>
 
@@ -220,36 +182,11 @@
             <span class="badge accent w-style" id="styleVal">groove</span>
           </div>
         </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <h2>32-Beat Phrase</h2>
-        <div class="header-badges">
-          <span class="badge w-segment" id="phraseSegBadge">Core</span>
-          <span class="sub-readout" id="barBeatLabel" style="min-width: 118px;">Bar 1/8 · Beat 1/4</span>
-          <div class="beat-pips" id="beatPips">
-            <span class="beat-pip"></span>
-            <span class="beat-pip"></span>
-            <span class="beat-pip"></span>
-            <span class="beat-pip"></span>
-          </div>
-          <button id="beatOneBtn" type="button" title="Snap 32-beat phrase to Bar 1, Beat 1" style="padding: 4px 10px; font-size: 0.78rem;">Beat 1</button>
+        <div class="bar-row" style="margin: 8px 0 0;">
+          <span class="bar-label" title="Decaying transient pulse from kicks and snares">Pulse</span>
+          <div class="bar-track"><div id="pulseBar" class="bar-fill" style="background:var(--accent)"></div></div>
+          <span id="pulsePct" class="sub-readout">0%</span>
         </div>
-      </div>
-
-      <div class="phrase-track">
-        <div id="zoneCore" class="phrase-zone">Bars 1–4 · Core</div>
-        <div id="zoneVar" class="phrase-zone">Bars 5–6 · B-Var</div>
-        <div id="zoneTurn" class="phrase-zone">Bars 7–8 · Turnaround</div>
-        <div id="phrasePlayhead" class="phrase-playhead"></div>
-      </div>
-
-      <div class="bar-row" style="margin: 12px 0 0;">
-        <span class="bar-label" title="How strongly motion follows the beat clock vs raw audio envelopes">Clock Mix</span>
-        <div class="bar-track"><div id="clockBar" class="bar-fill" style="background:var(--accent)"></div></div>
-        <span id="clockPct" class="sub-readout">25%</span>
       </div>
     </div>
 
@@ -291,10 +228,6 @@
             <label><span>Dance Amplitude</span><span id="ampVal">1.00x</span></label>
             <input id="energyScale" type="range" min="0.1" max="1.5" step="0.05" value="1.0" />
           </div>
-          <div class="control">
-            <label><span>Beat Latency Offset</span><span id="latVal">40 ms</span></label>
-            <input id="latencyOffset" type="range" min="-150" max="200" step="5" value="40" />
-          </div>
         </div>
       </div>
     </div>
@@ -302,7 +235,6 @@
 
   <script>
     const el = (id) => document.getElementById(id);
-    const beatPips = Array.from(el("beatPips").children);
 
     let currentEnabled = true;
     let kickFlashUntil = 0;
@@ -340,18 +272,6 @@
     }
 
     el("toggleBtn").onclick = () => patchConfig({ enabled: !currentEnabled }, true);
-    el("beatOneBtn").onclick = async () => {
-      try {
-        const resp = await fetch("/api/phrase/reset", { method: "POST" });
-        if (resp.ok) {
-          const btn = el("beatOneBtn");
-          btn.classList.add("primary");
-          setTimeout(() => btn.classList.remove("primary"), 220);
-        }
-      } catch (_err) {
-        // Ignore transient network errors
-      }
-    };
     el("micSource").onchange = (e) => patchConfig({ mic_source: e.target.value }, true);
     el("styleMode").onchange = (e) => patchConfig({ style_mode: e.target.value }, true);
     el("sensitivity").oninput = (e) => {
@@ -365,10 +285,6 @@
     el("energyScale").oninput = (e) => {
       el("ampVal").textContent = Number(e.target.value).toFixed(2) + "x";
       patchConfig({ energy_scale: Number(e.target.value) });
-    };
-    el("latencyOffset").oninput = (e) => {
-      el("latVal").textContent = e.target.value + " ms";
-      patchConfig({ latency_offset_ms: Number(e.target.value) });
     };
 
     function syncRange(id, labelId, val, formatter) {
@@ -390,34 +306,12 @@
       el("statusBadge").textContent = f.is_active ? "Listening" : "Idle";
       el("statusBadge").className = "badge w-status" + (f.is_active ? " active" : "");
 
-      // Beat & confidence
-      el("bpmVal").textContent = Math.round(f.bpm);
-      const conf = Math.max(0, Math.min(1, f.bpm_confidence || 0));
-      el("confPct").textContent = Math.round(conf * 100) + "%";
-      const lockBadge = el("lockBadge");
-      if (!f.is_active) {
-        lockBadge.textContent = "Idle";
-        lockBadge.className = "badge w-lock";
-      } else if (conf >= 0.55) {
-        lockBadge.textContent = "Beat Locked";
-        lockBadge.className = "badge w-lock active";
-      } else if (conf >= 0.25) {
-        lockBadge.textContent = "Tracking";
-        lockBadge.className = "badge w-lock warn";
-      } else {
-        lockBadge.textContent = "Searching";
-        lockBadge.className = "badge w-lock";
-      }
-
+      // Approximate pace & pulse dot
+      el("bpmVal").textContent = Math.round(f.bpm || 120);
       const beatDot = el("beatDot");
       const pulse = f.is_active ? (f.beat_pulse || 0) : 0;
       beatDot.style.background = pulse > 0.35 ? "var(--kick)" : (f.is_active ? "var(--accent)" : "var(--border)");
       beatDot.style.transform = `scale(${1 + pulse * 0.6})`;
-
-      // Section badge (fixed width, color-coded)
-      const secEl = el("sectionVal");
-      secEl.textContent = f.section;
-      secEl.className = "badge w-section sec-" + f.section;
 
       // Onset flash dots (hold 120ms so brief onsets are visible)
       if (f.kick_onset) kickFlashUntil = now + 120;
@@ -453,25 +347,7 @@
           ? `${choreo.prev_style} → ${activeStyle}`
           : activeStyle;
 
-      // 32-beat phrase timeline
-      const phraseBeat = f.phrase_beat !== undefined ? f.phrase_beat : ((f.beat_count || 0) % 32);
-      const barNum = choreo.bar_in_phrase || (Math.floor(phraseBeat / 4) + 1);
-      const beatNum = choreo.beat_in_bar || ((phraseBeat % 4) + 1);
-      const seg = choreo.phrase_segment || "core";
-      el("barBeatLabel").textContent = `Bar ${barNum}/8 · Beat ${beatNum}/4`;
-      const segLabels = { core: "Core", variation: "B-Variation", turnaround: "Turnaround" };
-      el("phraseSegBadge").textContent = segLabels[seg] || seg;
-      el("phraseSegBadge").className =
-        "badge w-segment" + (seg === "turnaround" ? " warn" : (seg === "variation" ? " accent" : ""));
-      el("zoneCore").className = "phrase-zone" + (seg === "core" ? " active-zone" : "");
-      el("zoneVar").className = "phrase-zone" + (seg === "variation" ? " active-zone" : "");
-      el("zoneTurn").className = "phrase-zone" + (seg === "turnaround" ? " active-zone" : "");
-      el("phrasePlayhead").style.left = Math.max(0, Math.min(100, (f.phrase_progress || 0) * 100)).toFixed(2) + "%";
-      beatPips.forEach((pip, idx) => {
-        pip.className = "beat-pip" + (f.is_active && idx === beatNum - 1 ? " on" : "");
-      });
-
-      setBar("clockBar", "clockPct", choreo.clock_weight !== undefined ? choreo.clock_weight : 0.25);
+      setBar("pulseBar", "pulsePct", pulse);
 
       // Mic & controls sync
       el("micActiveLabel").textContent = "active: " + data.mic_active;
@@ -484,7 +360,6 @@
       syncRange("sensitivity", "sensVal", cfg.sensitivity, (v) => Number(v).toFixed(2) + "x");
       syncRange("noiseGate", "gateVal", cfg.noise_gate, (v) => Number(v).toFixed(3));
       syncRange("energyScale", "ampVal", cfg.energy_scale, (v) => Number(v).toFixed(2) + "x");
-      syncRange("latencyOffset", "latVal", cfg.latency_offset_ms, (v) => Math.round(v) + " ms");
 
     }
 

@@ -22,18 +22,17 @@ def test_api_state_and_config_patch() -> None:
     state_json = state_resp.json()
     assert state_json["config"]["mic_source"] == "reachy"
     assert state_json["choreo"]["active_style"] == "groove"
-    assert state_json["choreo"]["phrase_segment"] == "core"
     assert state_json["choreo"]["style_blend"] == 1.0
 
     patch_resp = client.post(
         "/api/config",
-        json={"mic_source": "system", "style_mode": "buildup", "latency_offset_ms": 65.0},
+        json={"mic_source": "system", "style_mode": "buildup", "energy_scale": 1.25},
     )
     assert patch_resp.status_code == 200
     cfg = patch_resp.json()["config"]
     assert cfg["mic_source"] == "system"
     assert cfg["style_mode"] == "buildup"
-    assert cfg["latency_offset_ms"] == 65.0
+    assert cfg["energy_scale"] == 1.25
 
     with client.websocket_connect("/ws") as ws:
         msg = ws.receive_json()
@@ -41,12 +40,6 @@ def test_api_state_and_config_patch() -> None:
         assert "pose" not in msg
         assert "choreo" in msg
         assert msg["config"]["mic_source"] == "system"
-
-    reset_resp = client.post("/api/phrase/reset")
-    assert reset_resp.status_code == 200
-    assert reset_resp.json() == {"ok": True}
-    assert telemetry.consume_phrase_reset() is True
-    assert telemetry.consume_phrase_reset() is False
 
 
 def test_register_routes_with_premouunted_static_root() -> None:

@@ -32,27 +32,9 @@ class TelemetryStore:
             "active_style": "groove",
             "prev_style": None,
             "style_blend": 1.0,
-            "clock_weight": 0.25,
-            "phrase_segment": "core",
-            "bar_in_phrase": 1,
-            "beat_in_bar": 1,
-            "drop_impulse": 0.0,
         }
         self._mic_active = "reachy"
         self._mic_error: str | None = None
-        self._phrase_reset_requested = False
-
-    def request_phrase_reset(self) -> None:
-        """Request a manual Bar 1 / Beat 1 phrase snap on the next control tick."""
-        with self._lock:
-            self._phrase_reset_requested = True
-
-    def consume_phrase_reset(self) -> bool:
-        """Return True once if a manual phrase reset was requested."""
-        with self._lock:
-            requested = self._phrase_reset_requested
-            self._phrase_reset_requested = False
-            return requested
 
     def update(
         self,
@@ -85,7 +67,6 @@ class ConfigPatch(BaseModel):
     sensitivity: float | None = None
     noise_gate: float | None = None
     energy_scale: float | None = None
-    latency_offset_ms: float | None = None
 
 
 def register_routes(
@@ -116,11 +97,6 @@ def register_routes(
         updates = {k: v for k, v in patch.model_dump().items() if v is not None}
         updated = config_store.update(**updates)
         return {"config": updated.to_dict()}
-
-    @app.post("/api/phrase/reset")
-    async def reset_phrase() -> dict[str, bool]:
-        telemetry.request_phrase_reset()
-        return {"ok": True}
 
     @app.websocket("/ws")
     async def ws_telemetry(websocket: WebSocket) -> None:

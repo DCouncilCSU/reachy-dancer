@@ -20,7 +20,6 @@ class DanceConfig:
     sensitivity: float = 1.0
     noise_gate: float = 0.015
     energy_scale: float = 1.0
-    latency_offset_ms: float = 40.0
     control_hz: float = 50.0
     web_port: int = 8042
 
@@ -45,10 +44,6 @@ class DanceConfig:
             self.noise_gate = float(max(0.001, min(0.2, float(kwargs["noise_gate"]))))  # type: ignore[arg-type]
         if "energy_scale" in kwargs:
             self.energy_scale = float(max(0.1, min(1.5, float(kwargs["energy_scale"]))))  # type: ignore[arg-type]
-        if "latency_offset_ms" in kwargs:
-            self.latency_offset_ms = float(
-                max(-150.0, min(250.0, float(kwargs["latency_offset_ms"])))  # type: ignore[arg-type]
-            )
         return self
 
     def to_dict(self) -> dict[str, object]:
